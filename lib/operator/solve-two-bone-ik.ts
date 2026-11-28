@@ -14,14 +14,16 @@ export function solveTwoBoneIk(params: {
 }): { jointPosition: Vector3; endPosition: Vector3 } {
   const { rootPosition, targetPosition, upperLengthM, lowerLengthM } = params
   const reachDirection = targetPosition.clone().sub(rootPosition)
-  const distanceM = Math.min(
-    Math.max(
-      reachDirection.length(),
-      Math.abs(upperLengthM - lowerLengthM) + 1e-3,
+  const rawDistanceM = reachDirection.length()
+  const distanceM = Math.max(
+    1e-6,
+    Math.min(
+      Math.max(rawDistanceM, Math.abs(upperLengthM - lowerLengthM) + 1e-3),
+      upperLengthM + lowerLengthM - 1e-3,
     ),
-    upperLengthM + lowerLengthM - 1e-3,
   )
-  reachDirection.normalize()
+  if (rawDistanceM < 1e-6) reachDirection.set(0, -1, 0)
+  else reachDirection.divideScalar(rawDistanceM)
   const alongM =
     (upperLengthM * upperLengthM -
       lowerLengthM * lowerLengthM +
@@ -33,7 +35,14 @@ export function solveTwoBoneIk(params: {
   const bendDirection = params.poleDirection
     .clone()
     .addScaledVector(reachDirection, -params.poleDirection.dot(reachDirection))
-  if (bendDirection.lengthSq() < 1e-6) bendDirection.set(0, 0, 1)
+  if (bendDirection.lengthSq() < 1e-6) {
+    if (Math.abs(reachDirection.z) < 0.9) bendDirection.set(0, 0, 1)
+    else bendDirection.set(1, 0, 0)
+    bendDirection.addScaledVector(
+      reachDirection,
+      -bendDirection.dot(reachDirection),
+    )
+  }
   bendDirection.normalize()
   return {
     jointPosition: rootPosition
