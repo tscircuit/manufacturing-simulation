@@ -9,7 +9,9 @@ bun install
 bun run start
 ```
 
-`bun run start` opens React Cosmos; pick **pages / manufacturing-simulation**.
+`bun run start` opens React Cosmos; pick **pages / manufacturing-simulation**. The separate **manufacturing-simulation-field-survey** page follows a Uline H-2504BL from 2325 Third Street to the south meadow at Esprit Park. Use the field sequence to jump to the 3 m setup, ambient, holding and stepping pre-scans, or return trip. **RF hookup** pauses at the deployed receive chain. Follow the blue 50 Ω coax from the antenna’s N connector to the analyzer’s SMA RF input, or select a connector for a close-up. **Field equipment** lists the receive gear, both USB feeds, motor harness, measurement tape and recording kit. Street lengths are compressed. The scenario models the workflow and equipment geometry without predicting RF levels. Hardware references include the [Tekbox TBMA1B specifications](https://www.tekbox.com/product/tbma1b-biconical-antenna/) and the [tinySA Ultra/Ultra+ controls](https://tinysa.org/wiki/pmwiki.php?n=TinySA4.MenuTree).
+
+The **manufacturing-simulation-receiver-calibration** Cosmos page walks through the in-house HAROGIC new SAN-60 bench procedure for the 30 MHz–5 GHz motor operating range. Select a step to inspect its RF path, or open **Equipment list** for the instruments, connections and reference standards. The record step includes a blank calibration log. The Tekbox radiating comb appears in a closed shielded fixture for repeatability checks. The standalone Vite entry is `?line=calibration`.
 
 The simulation also runs headless, which is how the tests time the job:
 
