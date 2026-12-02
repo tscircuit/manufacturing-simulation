@@ -158,7 +158,7 @@ export function createSurveyCart() {
 }
 
 // The motor origin projects onto the centre of the wooden table.
-export function createMotorTable() {
+export function createMotorTable({ keepLeadsConnectedWhenOff = false } = {}) {
   const group = new Group()
   const top = new Group()
   group.add(top)
@@ -198,7 +198,11 @@ export function createMotorTable() {
     0.027,
     [0, 0.154, 0.0014],
   )
-  const modes = ["USB disconnected", "Holding", "Stepping"].map((label) =>
+  const modes = [
+    keepLeadsConnectedWhenOff ? "Controller off" : "USB disconnected",
+    "Holding",
+    "Stepping",
+  ].map((label) =>
     sign(lid, label, 0.225, 0.042, [0, 0.097, 0.0014], {
       color: "#e0d7ad",
     }),
@@ -274,12 +278,34 @@ export function createMotorTable() {
       laptopTitle.visible = open > 0.95
       for (const [i, label] of modes.entries())
         label.visible = open > 0.95 && i === (!on ? 0 : spinning ? 2 : 1)
-      plugged.visible = open > 0.75 && on
-      unplugged.visible = open > 0.75 && !on
+      plugged.visible = open > 0.75 && (on || keepLeadsConnectedWhenOff)
+      unplugged.visible = open > 0.75 && !on && !keepLeadsConnectedWhenOff
       stowed.visible = open <= 0.75
       laptop.display.material.color.setHex(on ? 0x276b70 : 0x203337)
     },
   }
+}
+
+export function createBiconicalAntenna() {
+  const antenna = new Group()
+  for (const side of [-1, 1]) {
+    const rimPoints: Vec3Tuple[] = []
+    for (let i = 0; i < 8; i++) {
+      const phi = (Math.PI * i) / 4
+      const end: Vec3Tuple = [
+        0.08 * Math.cos(phi),
+        0.08 * Math.sin(phi),
+        side * 0.205,
+      ]
+      rod(antenna, metal, [0, 0, side * 0.014], end, 0.003)
+      rimPoints.push(end)
+    }
+    for (let j = 0; j < 8; j++)
+      rod(antenna, metal, rimPoints[j], rimPoints[(j + 1) % 8], 0.0023)
+  }
+  rod(antenna, BLACK_PLASTIC_MATERIAL, [0, 0, -0.035], [0, 0, 0.035], 0.017)
+  const feed = createAntennaFeed(antenna)
+  return { antenna, feed }
 }
 
 export function createSurveyAntenna() {
@@ -305,24 +331,7 @@ export function createSurveyAntenna() {
   const head = new Group()
   head.position.y = 1.18
   mast.add(head)
-  const antenna = new Group()
-  for (const side of [-1, 1]) {
-    const rimPoints: Vec3Tuple[] = []
-    for (let i = 0; i < 8; i++) {
-      const phi = (Math.PI * i) / 4
-      const end: Vec3Tuple = [
-        0.08 * Math.cos(phi),
-        0.08 * Math.sin(phi),
-        side * 0.205,
-      ]
-      rod(antenna, metal, [0, 0, side * 0.014], end, 0.003)
-      rimPoints.push(end)
-    }
-    for (let j = 0; j < 8; j++)
-      rod(antenna, metal, rimPoints[j], rimPoints[(j + 1) % 8], 0.0023)
-  }
-  rod(antenna, BLACK_PLASTIC_MATERIAL, [0, 0, -0.035], [0, 0, 0.035], 0.017)
-  const lowerFeed = createAntennaFeed(antenna)
+  const { antenna, feed: lowerFeed } = createBiconicalAntenna()
   const upper = createLogPeriodicAntenna()
   const feed = new Object3D()
   head.add(antenna, upper.group, feed)

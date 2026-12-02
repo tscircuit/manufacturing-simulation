@@ -172,3 +172,7 @@ Vercel builds the Cosmos export with `bun run build:site` and serves `cosmos-exp
 ```
 /renderer.html?fixtureId=%7B%22path%22%3A%22pages%2Fmanufacturing-simulation.page.tsx%22%7D&locked=true
 ```
+
+### Office radiated emissions
+
+Open **pages / manufacturing-simulation-office-emissions** in Cosmos or `?line=office-emissions` in Vite. The Unit 322 setup shows the 3 m test distance, antenna and receiver connections, terminated and ambient measurements, and powered hold and stepping modes. Adjust mast height, polarization, azimuth and window shielding. Select a camera to inspect the hardware. The blank test record has fields for each product and the planned comparison at roughly 50 units. The 5 GHz operating profile excludes BOOTSEL and assumes a verified highest active oscillator in the 500–1,000 MHz band. Only the historical stock-whip readings are measured data.

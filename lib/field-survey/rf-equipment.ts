@@ -48,7 +48,7 @@ function connector(
 ) {
   return rod(section, metal, [from, 0, 0], [to, 0, 0], radius, sides)
 }
-function createPlug(type: "N" | "SMA") {
+export function createPlug(type: "N" | "SMA") {
   const plug = new Group()
   plug.name = type + "-male cable plug"
   if (type === "N") {
