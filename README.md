@@ -11,6 +11,10 @@ bun run start
 
 `bun run start` opens React Cosmos; pick **pages / manufacturing-simulation**.
 
+For the 3D NanoVNA foam experiment, open **pages / nanovna-foam** in Cosmos. In the standalone Vite app, use `?line=nanovna-foam`. The walkthrough covers a 30–150 MHz one-port calibration, an empty metal-backed reference and equal-thickness foam rings. The curves use assumed electrical properties. Physical samples require a calibrated fixture and repeated seating measurements.
+
+For the tabletop alternative, open **pages / nanovna-foam-plates** in Cosmos or use `?line=nanovna-foam-plates` in Vite. Inspect the foil electrodes, screw terminals and 3 mm foam slice, then compare modeled conductance and complex-S11-derived readings across three seatings per sample.
+
 The simulation also runs headless, which is how the tests time the job:
 
 ```ts

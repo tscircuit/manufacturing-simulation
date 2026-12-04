@@ -1,0 +1,210 @@
+.plate-page .nv-heading {
+  margin: 5px 0 24px;
+}
+.plate-page .nv-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(285px, 0.4fr);
+}
+.plate-page .plate-scene {
+  height: clamp(290px, 30vw, 465px);
+}
+.plate-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 10px 15px;
+  margin: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+  background: #fafaf3;
+}
+.plate-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 11px / 1.4 var(--mono);
+}
+.plate-key li span,
+.plate-pin b {
+  display: grid;
+  place-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: white;
+  background: #285a54;
+  font: 600 11px var(--mono);
+}
+.plate-key li:nth-child(2) span,
+.plate-pin:nth-of-type(2) b {
+  background: #6d513a;
+}
+.plate-key li:nth-child(3) span,
+.plate-pin:nth-of-type(3) b {
+  background: #3d525f;
+}
+.plate-pin {
+  position: absolute;
+  pointer-events: none;
+  --len: 20px;
+  --angle: 0deg;
+  width: 0;
+  height: 0;
+}
+.plate-pin i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--len);
+  height: 1px;
+  background: #324742;
+  transform-origin: left center;
+  transform: rotate(var(--angle));
+}
+.plate-pin b {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: rotate(var(--angle)) translateX(var(--len))
+    rotate(calc(-1 * var(--angle))) translate(-50%, -50%);
+  outline: 1px solid #fff8e9;
+}
+.plate-scene[data-view="Wiring"] .plate-pin:nth-of-type(1) {
+  --angle: 45deg;
+  --len: 29px;
+}
+.plate-scene[data-view="Wiring"] .plate-pin:nth-of-type(2) {
+  --angle: -55deg;
+  --len: 38px;
+}
+.plate-scene[data-view="Wiring"] .plate-pin:nth-of-type(3) {
+  --angle: -120deg;
+  --len: 23px;
+}
+.plate-controls {
+  padding: 19px 19px 16px;
+}
+.plate-controls .nv-select-label {
+  border: 0;
+  margin-top: 12px;
+  padding: 0;
+  font-weight: 600;
+}
+.plate-controls .nv-select-label select {
+  padding: 8px;
+  font-weight: 500;
+}
+.plate-controls .plate-properties {
+  color: #506d63;
+  font: 11px / 1.5 var(--mono);
+  margin: 6px 0 16px;
+}
+.plate-controls .nv-control {
+  margin-top: 12px;
+}
+.plate-controls .plate-help {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #54645b;
+  margin: 7px 0 12px;
+}
+.plate-controls h3 {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  margin: 20px 0 9px;
+}
+.plate-instructions {
+  margin: 0 0 15px;
+  padding-left: 1.35em;
+  color: #495953;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.plate-instructions li {
+  margin-bottom: 8px;
+  padding-left: 2px;
+}
+.plate-instructions strong {
+  color: #243d35;
+}
+.plate-instructions li::marker {
+  font-weight: 650;
+  color: #276053;
+}
+.plate-log {
+  margin-top: 16px;
+}
+.plate-log table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.plate-log th,
+.plate-log td {
+  font-size: 13px;
+  border-top: 1px solid var(--rule);
+  padding: 7px 18px;
+}
+.plate-log th {
+  background: #f3f5ee;
+  font-size: 11px;
+  color: var(--muted);
+}
+.plate-log td:last-child {
+  font-family: var(--mono);
+}
+.plate-log .nv-restart {
+  margin: 0;
+}
+@media (max-width: 800px) {
+  .plate-page .nv-layout {
+    grid-template-columns: 1fr;
+  }
+  .plate-controls {
+    order: 2;
+  }
+  .plate-page .plate-scene {
+    height: clamp(215px, 49vw, 325px);
+  }
+}
+@media (max-width: 480px) {
+  .plate-page .nv-heading {
+    margin: 2px 0 15px;
+  }
+  .plate-key {
+    gap: 5px 8px;
+    padding: 8px;
+  }
+  .plate-key li {
+    font-size: 9px;
+    gap: 3px;
+  }
+  .plate-key li span,
+  .plate-pin b {
+    width: 15px;
+    height: 15px;
+    font-size: 9px;
+  }
+  .plate-page .nv-section-head,
+  .plate-page .nv-viewport-bar {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .plate-page .nv-viewport-bar {
+    padding: 8px 10px;
+  }
+  .plate-log th,
+  .plate-log td {
+    padding: 6px;
+    font-size: 11px;
+  }
+  .plate-controls {
+    padding: 15px;
+  }
+}
+
+.plate-result-note {
+  font-size: 12px;
+  color: #506054;
+  padding: 9px 16px;
+  border-top: 1px solid var(--rule);
+}
