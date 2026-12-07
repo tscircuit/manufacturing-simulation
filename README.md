@@ -11,6 +11,10 @@ bun run start
 
 `bun run start` opens React Cosmos; pick **pages / manufacturing-simulation**.
 
+For the 3D NanoVNA foam experiment, open **pages / nanovna-foam** in Cosmos. In the standalone Vite app, use `?line=nanovna-foam`. The walkthrough covers a 30–150 MHz one-port calibration, an empty metal-backed reference and equal-thickness foam rings. The curves use assumed electrical properties. Physical samples require a calibrated fixture and repeated seating measurements.
+
+For the tabletop alternative, open **pages / nanovna-foam-plates** in Cosmos or use `?line=nanovna-foam-plates` in Vite. Place an 8 mm foam square between the inward copper faces of two offset single-sided FR-1 boards. Enter the measured copper overlap, inspect the clip connections and compare modeled conductance and complex S11 across three seatings per sample. The default 76.2 mm square overlap matches the [two-piece printable mold](docs/foam-mold/foam-square-8mm.scad).
+
 The simulation also runs headless, which is how the tests time the job:
 
 ```ts
