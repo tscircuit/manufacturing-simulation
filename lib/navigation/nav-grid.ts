@@ -78,19 +78,27 @@ export function findNearestOpenCell(
     row: Math.min(Math.max(cell.row, 0), navGrid.rowCount - 1),
   }
   if (isCellOpen(start, navGrid)) return start
+  let bestCell: GridCell | null = null
+  let bestDistanceSq = Number.POSITIVE_INFINITY
   for (let ring = 1; ring < MAX_SEARCH_RING; ring++) {
+    if (ring * ring >= bestDistanceSq) break
     for (let rowOffset = -ring; rowOffset <= ring; rowOffset++) {
       for (let columnOffset = -ring; columnOffset <= ring; columnOffset++) {
         if (Math.max(Math.abs(columnOffset), Math.abs(rowOffset)) !== ring) {
           continue
         }
+        const distanceSq = columnOffset * columnOffset + rowOffset * rowOffset
+        if (distanceSq >= bestDistanceSq) continue
         const candidate = {
           column: start.column + columnOffset,
           row: start.row + rowOffset,
         }
-        if (isCellOpen(candidate, navGrid)) return candidate
+        if (isCellOpen(candidate, navGrid)) {
+          bestCell = candidate
+          bestDistanceSq = distanceSq
+        }
       }
     }
   }
-  return start
+  return bestCell ?? start
 }

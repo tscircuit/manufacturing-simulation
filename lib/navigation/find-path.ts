@@ -46,7 +46,7 @@ function getOctileDistance(a: GridCell, b: GridCell): number {
 function searchGrid(
   params: { startCell: GridCell; goalCell: GridCell },
   navGrid: NavGrid,
-): GridCell[] {
+): GridCell[] | null {
   const { startCell, goalCell } = params
   const { columnCount, rowCount } = navGrid
   const cellCount = columnCount * rowCount
@@ -101,6 +101,7 @@ function searchGrid(
     }
   }
 
+  if (startIndex !== goalIndex && cameFrom[goalIndex] === -1) return null
   const cells: GridCell[] = []
   for (
     let cellIndex = goalIndex;
@@ -154,7 +155,11 @@ export function findPath(
   if (hasLineOfSight({ from, to, tables: navGrid.tables })) return [to]
   const startCell = findNearestOpenCell(getCellAtPoint(from, navGrid), navGrid)
   const goalCell = findNearestOpenCell(getCellAtPoint(to, navGrid), navGrid)
+  if (!isCellOpen(startCell, navGrid) || !isCellOpen(goalCell, navGrid)) {
+    return []
+  }
   const gridCells = searchGrid({ startCell, goalCell }, navGrid)
+  if (!gridCells) return []
   const waypoints = gridCells.map((cell) => getCellCenter(cell, navGrid))
   waypoints.push(to)
   return simplifyPath({ from, waypoints, tables: navGrid.tables })
