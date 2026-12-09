@@ -38,7 +38,7 @@ const metal = STEEL_MATERIAL
 
 // Capture the plug and wire positions in the table's local frame before the
 // whole table is folded or moved. The existing factory plug models define the mouths.
-function benchLead(
+export function benchLead(
   table: Group,
   source: Object3D,
   destination: Object3D,
@@ -157,19 +157,7 @@ export function createSurveyCart() {
   return { group, wheels }
 }
 
-// The motor origin projects onto the centre of the wooden table.
-export function createMotorTable({ keepLeadsConnectedWhenOff = false } = {}) {
-  const group = new Group()
-  const top = new Group()
-  group.add(top)
-  const surface = box(top, birch, [0.78, 0.024, 0.49], [0, -0.012, 0])
-  const legs = new Group()
-  for (const x of [-0.235, 0.235]) {
-    for (const z of [-0.15, 0.15])
-      rod(legs, birch, [x, -0.02, z], [x * 1.32, -0.79, z * 1.35], 0.015)
-    rod(legs, birch, [x * 1.24, -0.56, -0.185], [x * 1.24, -0.56, 0.185], 0.01)
-  }
-  top.add(legs, createQcCradle())
+export function createMountedMotor() {
   const motor = createNema17Motor()
   const board = createControllerPcb()
   const spacer = createBackfaceSpacer()
@@ -183,6 +171,23 @@ export function createMotorTable({ keepLeadsConnectedWhenOff = false } = {}) {
     long.position.y = board.group.position.y + 0.0016
     motor.group.add(long)
   }
+  return { motor, board }
+}
+
+// The motor origin projects onto the centre of the wooden table.
+export function createMotorTable({ keepLeadsConnectedWhenOff = false } = {}) {
+  const group = new Group()
+  const top = new Group()
+  group.add(top)
+  const surface = box(top, birch, [0.78, 0.024, 0.49], [0, -0.012, 0])
+  const legs = new Group()
+  for (const x of [-0.235, 0.235]) {
+    for (const z of [-0.15, 0.15])
+      rod(legs, birch, [x, -0.02, z], [x * 1.32, -0.79, z * 1.35], 0.015)
+    rod(legs, birch, [x * 1.24, -0.56, -0.185], [x * 1.24, -0.56, 0.185], 0.01)
+  }
+  top.add(legs, createQcCradle())
+  const { motor, board } = createMountedMotor()
   motor.group.rotation.x = -Math.PI / 2
   motor.group.position.set(0, QC_CRADLE.motorAxisHeightM, 0.016)
   box(motor.rotor, orange, [0.024, 0.0025, 0.003], [0.01, -0.018, 0])

@@ -4,6 +4,7 @@ import BareUnitBaggingPage from "../pages/manufacturing-simulation-bare-unit.pag
 import ManufacturingSimulationPage from "../pages/manufacturing-simulation.page"
 import ReceiverCalibrationPage from "../pages/manufacturing-simulation-receiver-calibration.page"
 
+import OfficeBenchPage from "../pages/manufacturing-simulation-office-bench.page"
 import OfficeEmissionsPage from "../pages/manufacturing-simulation-office-emissions.page"
 
 const root = document.getElementById("root")
@@ -22,7 +23,9 @@ const isBaggedLine =
 createRoot(root).render(
   <StrictMode>
     <div style={{ height: "100vh" }}>
-      {selectedLine === "office-emissions" ? (
+      {selectedLine === "office-bench" ? (
+        <OfficeBenchPage />
+      ) : selectedLine === "office-emissions" ? (
         <OfficeEmissionsPage />
       ) : selectedLine === "calibration" ? (
         <ReceiverCalibrationPage />

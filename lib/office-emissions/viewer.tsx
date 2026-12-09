@@ -187,7 +187,10 @@ export function OfficeEmissionsViewer() {
           </div>
           <div className="oe-profile">
             <b>NEMA17 motor controller</b>
-            <span>Office SDoC measurements · Lab comparison at ~50 units</span>
+            <span>Proposed measurement site · Lab comparison at ~50 units</span>
+            <a href={emissionsPageLink("office-bench")} target="_top">
+              Set up the office bench with the tinySA ↗
+            </a>
           </div>
         </header>
         <nav className="oe-stages" aria-label="Test sequence">

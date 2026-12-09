@@ -176,3 +176,9 @@ Vercel builds the Cosmos export with `bun run build:site` and serves `cosmos-exp
 ### Office radiated emissions
 
 Open **pages / manufacturing-simulation-office-emissions** in Cosmos or `?line=office-emissions` in Vite. The Unit 322 setup shows the 3 m test distance, antenna and receiver connections, terminated and ambient measurements, and powered hold and stepping modes. Adjust mast height, polarization, azimuth and window shielding. Select a camera to inspect the hardware. The blank test record has fields for each product and the planned comparison at roughly 50 units. The 5 GHz operating profile excludes BOOTSEL and assumes a verified highest active oscillator in the 500–1,000 MHz band. Only the historical stock-whip readings are measured data.
+
+## NEMA17 office bench walkthrough
+
+Open **pages / manufacturing-simulation-office-bench** in Cosmos or `?line=office-bench` in standalone Vite. Start at **Layout**, then follow USB-PD, Background, Idle, Hold, Motion and Record. The floor-plan view locates the proposed lane among the Unit 322 desks. Choose **PD meter** during the power check for a close-up of the charger and motor connections. **Motor ports** shows both loose plugs during the background sweep. Adjust the antenna polarization, height and the four test orientations. The blank CSV records physical observations.
+
+The model uses the TBMA1B, tinySA Ultra+ ZS407 and FNB58 with a representative black integrated motor and PD adapter. The 3.00 m dimension runs horizontally from the marked system boundary to antenna center. The office antenna covers 30 MHz–3 GHz. Verify the endpoint for the actual shipping firmware and keep AC-line conducted testing as a separate measurement.
