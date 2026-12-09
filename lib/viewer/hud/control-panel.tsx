@@ -1,4 +1,5 @@
 import type { ProductLine } from "lib/job/job-plan"
+import { SHIFT_MOTOR_COUNT, SHIFT_ORDERS } from "lib/job/shopify-orders"
 import {
   BATCH_SIZE,
   TABLE_PLACEMENTS,
@@ -14,6 +15,13 @@ const BARE_UNIT_START_LABELS: Record<LineStartId, string> = {
   qc: "QC: boards in the untested tray",
   pack_out: "Bagging: passed boards in the tray",
   ship_ready: "Ship-ready: bagged, in the tote",
+}
+
+const INTEGRATED_START_LABELS: Record<LineStartId, string> = {
+  assembly: "Assembly: motors and enclosures",
+  qc: "QC: assembled, in the rack",
+  pack_out: "Pack-out: tested, inserts ready",
+  ship_ready: "Ship-ready: orders boxed, in the tote",
 }
 const SPEED_OPTIONS = [0.5, 1, 2, 4, 8, 16]
 const LINE_START_IDS: LineStartId[] = [
@@ -54,7 +62,9 @@ export function ControlPanel(props: {
             <br />
             {props.productLine === "bagged"
               ? "Bare unit, bagged"
-              : "Line simulation"}
+              : props.productLine === "integrated"
+                ? "Integrated motor, Shopify orders"
+                : "Line simulation"}
           </span>
         </summary>
         <div className="body">
@@ -77,40 +87,58 @@ export function ControlPanel(props: {
               </button>
             </div>
           </div>
-          <div className="grp">
-            <span className="eyebrow">Simulate</span>
-            <div className="seg">
-              <button
-                type="button"
-                aria-pressed={props.jobUnitCount === BATCH_SIZE}
-                onClick={() => props.onJobUnitCountChange(BATCH_SIZE)}
-              >
-                Full batch ({BATCH_SIZE})
-              </button>
-              <button
-                type="button"
-                aria-pressed={props.jobUnitCount === 1}
-                onClick={() => props.onJobUnitCountChange(1)}
-              >
-                One at a time
-              </button>
+          {props.productLine === "integrated" ? (
+            <div className="grp stack">
+              <span className="eyebrow">Shopify queue</span>
+              <span>
+                {SHIFT_ORDERS.length} orders, {SHIFT_MOTOR_COUNT} motors
+              </span>
+              <span className="muted">
+                {SHIFT_ORDERS.map(
+                  (order) => `${order.orderNumber} ×${order.motorCount}`,
+                ).join(" · ")}
+              </span>
             </div>
-          </div>
+          ) : (
+            <div className="grp">
+              <span className="eyebrow">Simulate</span>
+              <div className="seg">
+                <button
+                  type="button"
+                  aria-pressed={props.jobUnitCount === BATCH_SIZE}
+                  onClick={() => props.onJobUnitCountChange(BATCH_SIZE)}
+                >
+                  Full batch ({BATCH_SIZE})
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={props.jobUnitCount === 1}
+                  onClick={() => props.onJobUnitCountChange(1)}
+                >
+                  One at a time
+                </button>
+              </div>
+            </div>
+          )}
           <div className="grp stack">
             <span className="eyebrow">Scenario</span>
             <button
               type="button"
               onClick={() => props.onScenarioStart("run_batch")}
             >
-              {props.jobUnitCount === 1
-                ? "Run one motor, start to ship"
-                : `Run a batch of ${props.jobUnitCount}, start to ship`}
+              {props.productLine === "integrated"
+                ? `Run the ${SHIFT_ORDERS.length} orders, start to FedEx`
+                : props.jobUnitCount === 1
+                  ? "Run one motor, start to ship"
+                  : `Run a batch of ${props.jobUnitCount}, start to ship`}
             </button>
             <button
               type="button"
               onClick={() => props.onScenarioStart("refill_spacers")}
             >
-              Collect prints, refill spacers
+              {props.productLine === "integrated"
+                ? "Collect TPU inserts to pack-out"
+                : "Collect prints, refill spacers"}
             </button>
             <button
               type="button"
@@ -152,7 +180,9 @@ export function ControlPanel(props: {
                 <option key={startId} value={startId}>
                   {props.productLine === "bagged"
                     ? BARE_UNIT_START_LABELS[startId]
-                    : LINE_STARTS[startId].label}
+                    : props.productLine === "integrated"
+                      ? INTEGRATED_START_LABELS[startId]
+                      : LINE_STARTS[startId].label}
                 </option>
               ))}
             </select>
@@ -209,9 +239,9 @@ export function ControlPanel(props: {
             <dd>18′3½″ × 47′5¼″</dd>
             <dt>Tables</dt>
             <dd>
-              {props.productLine === "bagged"
-                ? 5
-                : Object.keys(TABLE_PLACEMENTS).length}{" "}
+              {props.productLine === "kit"
+                ? Object.keys(TABLE_PLACEMENTS).length
+                : Object.keys(TABLE_PLACEMENTS).length - 1}{" "}
               × 6′ standing desks, {tableHeightInches}″ high
             </dd>
           </dl>

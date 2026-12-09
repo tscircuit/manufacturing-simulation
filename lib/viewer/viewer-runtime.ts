@@ -2,6 +2,7 @@ import { countUnitsByStage, getNextLineWork } from "lib/job/bench-work"
 import type { ProductLine } from "lib/job/job-plan"
 import { countLabelsAtPackOut } from "lib/job/label-stock"
 import { getLaserStatusText } from "lib/job/laser-steps"
+import { getTpuPrinterStatusText } from "lib/job/tpu-insert-steps"
 import { getStationStandPose } from "lib/layout/get-station-stand-pose"
 import { TABLE_PLACEMENTS, type TableId } from "lib/layout/station-layout"
 import { BAMBU_PRINTERS, type BambuPrinter } from "lib/models/bambu-printer"
@@ -514,7 +515,9 @@ export class ViewerRuntime {
   /** A floating sign over each 3D printer with its plate status or print progress. */
   private updatePrinterSigns(world: ManufacturingWorld): void {
     for (const [index, printer] of world.printers.entries()) {
-      const text = getPrinterStatusText(printer)
+      const text =
+        getTpuPrinterStatusText(printer, this.simulation.ctx) ??
+        getPrinterStatusText(printer)
       const sign = this.printerSigns[index]
       if (sign?.text === text) continue
       if (sign) {
@@ -747,7 +750,11 @@ export class ViewerRuntime {
       printedLabelSheets: ctx.world.labelPrinter.printedSheets.length,
       spacersInBasket: ctx.world.spacerStock.length,
       printerLines: [
-        ...ctx.world.printers.map((printer) => getPrinterStatusText(printer)),
+        ...ctx.world.printers.map(
+          (printer) =>
+            getTpuPrinterStatusText(printer, ctx) ??
+            getPrinterStatusText(printer),
+        ),
         ...(ctx.world.uvLaser ? [getLaserStatusText(ctx.world.uvLaser)] : []),
       ],
     })

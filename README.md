@@ -77,6 +77,23 @@ Parts are drawn as boxes sized from their footprints, merged into one mesh per m
 
 In Cosmos, pick "manufacturing-simulation-bare-unit" (listed under the main simulation). In the vite dev server, add `?line=bagged`. The bag-size math, the bags to buy, and the Amazon packaging and labelling rules are in [docs/bare-unit-packaging.md](docs/bare-unit-packaging.md).
 
+## Third line: integrated motor, Shopify orders
+
+`pages/manufacturing-simulation-integrated-motor.page.tsx` (or `?line=integrated`) runs the [NEMA17 Motor with Integrated USB Controller](https://shop.tscircuit.com/products/nema17-motor-with-integrated-usb-controller-usb-pd-power) on the kit line's benches, printers and label printer. There's no laser bench and no Amazon carton: each Shopify order ships in its own box.
+
+- **Orders:** a shift of 8 orders (#1041 to #1048) with 1, 2 or 3 motors each, 12 motors in all, in black HT-PLA or gray PPS-CF enclosures.
+- **Assembly:** each motor goes in the jig. The 4 stock screws come out. Then the enclosure tray goes on the back face, the controller board goes in the tray, and the flat-top cover goes on. The 4 long bolts go through the cover, and the motor-to-board cable loop is plugged in.
+- **QC:** a spin test through the enclosure's DATA and PWR ports, as on the kit line.
+- **3D printers:** each order gets its own TPU insert pair (lower and upper cradle) sized for its motor count. The first six orders' inserts are already at pack-out. The P2S and H2S have just finished the last two, and the operator carries them over between benches.
+- **Pack-out, by order:**
+  1. The first motor of an order opens a mailer (no pink foam) and seats the lower cradle.
+  2. Each motor gets the colour lid sticker on its cover and goes into its cradle, socket down.
+  3. The last motor of the order closes the box: the upper cradle, the 4 × 4.75" booklet, then the lid.
+  4. The 2 × 4" box label goes sideways on the front, and the box goes into the tote.
+- **Ship-ready:** each box gets its own 4 × 6" FedEx label from Shopify, printed on the MUNBYN and laid across the lid. It then goes into the FedEx pickup tote, which is carried to the door.
+
+The insert, booklet and label sizes, the insert print times, and what still needs confirming are in [docs/integrated-motor-packaging.md](docs/integrated-motor-packaging.md).
+
 ## Controls
 
 | Input | Action |

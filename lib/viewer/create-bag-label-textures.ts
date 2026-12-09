@@ -1,5 +1,15 @@
 import type { StickerArtwork } from "lib/models/sticker"
-import { CanvasTexture, SRGBColorSpace, type Texture } from "three"
+import {
+  INTEGRATED_BOOKLET_COVER_DATA_URL,
+  LID_STICKER_DATA_URL,
+  MOTOR_BOX_LABEL_DATA_URL,
+} from "lib/viewer/integrated-artwork"
+import {
+  CanvasTexture,
+  SRGBColorSpace,
+  type Texture,
+  TextureLoader,
+} from "three"
 
 const INK = "#111418"
 
@@ -231,6 +241,51 @@ export function createOriginEngravingTexture(): Texture {
   return texture
 }
 
+/**
+ * A 4" x 6" FedEx shipping label as Shopify prints it for one order: a
+ * clearly marked sample with ship-from, ship-to, the order reference and a
+ * tracking barcode. Real labels come from Shopify Shipping.
+ */
+function drawFedexLabel(): HTMLCanvasElement {
+  // Drawn landscape: 6" across the lid, 4" down.
+  return createLandscapeCanvas({
+    shortPx: 400,
+    longPx: 600,
+    draw: (context, width) => {
+      context.fillStyle = INK
+      context.font = "800 44px 'IBM Plex Sans', sans-serif"
+      context.fillText("FedEx", 24, 58)
+      context.font = "600 22px 'IBM Plex Sans', sans-serif"
+      context.fillText("GROUND · SAMPLE", 170, 54)
+      context.fillRect(24, 74, width - 48, 3)
+      context.font = "600 16px 'IBM Plex Sans', sans-serif"
+      context.fillText("FROM  tscircuit lab, Unit 322", 24, 104)
+      context.fillText("TO    Shopify customer", 24, 130)
+      context.font = "500 16px 'IBM Plex Sans', sans-serif"
+      context.fillText("REF   Shopify order number", 24, 156)
+      drawBars({
+        context,
+        value: "7712 3456 7890",
+        x: 40,
+        y: 182,
+        width: width - 80,
+        height: 120,
+      })
+      context.font = "600 22px 'IBM Plex Mono', monospace"
+      context.fillText("TRK# 0000 0000 0000", 150, 336)
+      context.font = "700 18px 'IBM Plex Sans', sans-serif"
+      context.fillText("SIMULATION · SAMPLE LABEL", 24, 380)
+    },
+  })
+}
+
+function loadImageTexture(dataUrl: string): Texture {
+  const texture = new TextureLoader().load(dataUrl)
+  texture.colorSpace = SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
 /** Canvas textures for the line's printed stickers; the kit label uses the approved artwork image. */
 export function createBagLabelTextures(): Record<
   Exclude<StickerArtwork, "kit_label">,
@@ -246,5 +301,9 @@ export function createBagLabelTextures(): Record<
     esd_caution: make(drawEsdCautionLabel()),
     fnsku: make(drawFnskuLabel()),
     upc: make(drawUpcLabel()),
+    lid_sticker: loadImageTexture(LID_STICKER_DATA_URL),
+    motor_label: loadImageTexture(MOTOR_BOX_LABEL_DATA_URL),
+    booklet: loadImageTexture(INTEGRATED_BOOKLET_COVER_DATA_URL),
+    fedex: make(drawFedexLabel()),
   }
 }

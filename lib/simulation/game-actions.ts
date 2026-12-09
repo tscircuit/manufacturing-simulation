@@ -27,6 +27,10 @@ import {
   putBackLooseScrewdriver,
 } from "lib/job/screwdriver-motions"
 import {
+  collectTpuInserts,
+  getInsertsOnPrinters,
+} from "lib/job/tpu-insert-steps"
+import {
   BATCH_SIZE,
   getLayoutPlacements,
   TABLE_PLACEMENTS,
@@ -219,7 +223,9 @@ export function getGameActions(
           ? "No printed label sheets yet. Press C to carry on."
           : pad.id === "uv_laser"
             ? "Nothing to do at the UV laser yet. Press C to carry on."
-            : "No finished plates yet. Press C to carry on."
+            : ctx.world.integrated
+              ? "No finished TPU inserts yet. Press C to carry on."
+              : "No finished plates yet. Press C to carry on."
     return actions
   }
   const { progress, operator, world } = ctx
@@ -244,6 +250,15 @@ export function getGameActions(
   }
   if (!tableId || progress.isHoldingLooseScrewdriver) return actions
 
+  if (tableId === "printer_bench" && world.integrated) {
+    const count = getInsertsOnPrinters(ctx).length
+    if (count > 0 && handsAreEmpty)
+      actions.benchAction = {
+        label: `Take ${count === 1 ? "the printed TPU insert" : `${count} printed TPU inserts`} to pack-out`,
+        createTask: () => collectTpuInserts(ctx),
+      }
+    return actions
+  }
   if (tableId === "printer_bench") {
     const finishedCount = getFinishedPrinters(ctx).length
     if (finishedCount > 0 && (handsAreEmpty || world.carriedTub)) {

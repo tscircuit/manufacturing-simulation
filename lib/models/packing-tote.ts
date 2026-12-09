@@ -24,9 +24,15 @@ export interface PackingTote {
   rightHandle: Object3D
 }
 
-export function createPackingTote(): PackingTote {
+/** `color` tells totes apart, e.g. the FedEx pickup tote at ship-ready. */
+export function createPackingTote(
+  params: { color?: number } = {},
+): PackingTote {
   const group = new Group()
-  const material = createStandardMaterial({ color: 0x3d6b4f, roughness: 0.7 })
+  const material = createStandardMaterial({
+    color: params.color ?? 0x3d6b4f,
+    roughness: 0.7,
+  })
   const { innerWidthM, innerDepthM, innerHeightM } = PACKING_TOTE
   const outerWidthM = innerWidthM + 2 * WALL_M
   const outerDepthM = innerDepthM + 2 * WALL_M

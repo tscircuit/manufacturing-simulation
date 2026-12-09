@@ -3,11 +3,13 @@ import type { JobPlan, ProductLine } from "lib/job/job-plan"
 import { printLabelSheet, printLabelsNow } from "lib/job/label-collection"
 import { advanceUvLaser, finishEngravingNow } from "lib/job/laser-steps"
 import { advancePrinters, finishPrintsNow } from "lib/job/printer-steps"
+import { SHIFT_MOTOR_COUNT, SHIFT_ORDERS } from "lib/job/shopify-orders"
 import { getSideJobAt, runPendingSideJob } from "lib/job/side-jobs"
 import {
   BARE_UNIT_TABLE_LAYOUT,
   BATCH_SIZE,
   getLayoutPlacements,
+  INTEGRATED_TABLE_LAYOUT,
   KIT_TABLE_LAYOUT,
   OPERATOR_START,
 } from "lib/layout/station-layout"
@@ -170,7 +172,13 @@ export class ManufacturingSimulation {
     this.productLine = params.productLine ?? "kit"
     const jobPlan = getJobPlan(this.productLine)
     const tableLayout =
-      this.productLine === "bagged" ? BARE_UNIT_TABLE_LAYOUT : KIT_TABLE_LAYOUT
+      this.productLine === "bagged"
+        ? BARE_UNIT_TABLE_LAYOUT
+        : this.productLine === "integrated"
+          ? INTEGRATED_TABLE_LAYOUT
+          : KIT_TABLE_LAYOUT
+    // The integrated line runs the day's Shopify orders, motor by motor.
+    if (this.productLine === "integrated") this.unitCount = SHIFT_MOTOR_COUNT
     const scene = new Scene()
     this.roomShell = createRoomShell()
     const operator = createOperator()
@@ -184,7 +192,7 @@ export class ManufacturingSimulation {
         clearanceM: NAV_GRID_CLEARANCE_M,
         tables: getLayoutPlacements(tableLayout),
       }),
-      progress: createJobProgress({ unitCount: BATCH_SIZE, jobPlan }),
+      progress: createJobProgress({ unitCount: this.unitCount, jobPlan }),
       jobPlan,
       tableLayout,
       mode: "simulation",
@@ -311,13 +319,18 @@ export class ManufacturingSimulation {
   /** Run the full batch or a single motor from now on. Starts the line over. */
   setJobUnitCount(unitCount: number): void {
     const { mode } = this.ctx
-    this.unitCount = Math.min(BATCH_SIZE, Math.max(1, Math.round(unitCount)))
+    this.unitCount =
+      this.productLine === "integrated"
+        ? SHIFT_MOTOR_COUNT
+        : Math.min(BATCH_SIZE, Math.max(1, Math.round(unitCount)))
     this.reset()
     this.ctx.mode = mode
     this.ctx.statusText =
-      this.unitCount === 1
-        ? "One at a time: E on the green circle builds a motor; the amber circle takes the rack to QC"
-        : `Full batch: ${this.unitCount} motors`
+      this.productLine === "integrated"
+        ? `Shopify queue: ${SHIFT_ORDERS.length} orders, ${SHIFT_MOTOR_COUNT} motors`
+        : this.unitCount === 1
+          ? "One at a time: E on the green circle builds a motor; the amber circle takes the rack to QC"
+          : `Full batch: ${this.unitCount} motors`
   }
 
   /** Finish the running 3D prints now. */

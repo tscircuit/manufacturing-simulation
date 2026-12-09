@@ -116,6 +116,19 @@ export const BARE_UNIT_TABLE_LAYOUT: TableLayout = {
   // No kit boxes on this line, so no box laser.
 }
 
+/**
+ * The integrated motor line uses the kit's benches, printers and label
+ * printer. Its boxes aren't engraved, so there's no laser bench.
+ */
+export const INTEGRATED_TABLE_LAYOUT: TableLayout = {
+  assembly_bench: TABLE_PLACEMENTS.assembly_bench,
+  qc_bench: TABLE_PLACEMENTS.qc_bench,
+  pack_out_bench: TABLE_PLACEMENTS.pack_out_bench,
+  ship_ready_bench: TABLE_PLACEMENTS.ship_ready_bench,
+  printer_bench: TABLE_PLACEMENTS.printer_bench,
+  label_bench: TABLE_PLACEMENTS.label_bench,
+}
+
 /** Placements in a layout, for checking where the floor is free. */
 export function getLayoutPlacements(layout: TableLayout): TablePlacement[] {
   return Object.values(layout).filter(

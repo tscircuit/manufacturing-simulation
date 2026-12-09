@@ -5,7 +5,13 @@ import {
   hasLaserWork,
   runLaserJob,
 } from "lib/job/laser-steps"
+import { getUnitInOrder, SHIFT_ORDERS } from "lib/job/shopify-orders"
 import { runPendingSideJob } from "lib/job/side-jobs"
+import {
+  collectTpuInserts,
+  ensureInsertsAtPackOut,
+  getInsertsOnPrinters,
+} from "lib/job/tpu-insert-steps"
 import {
   BATCH_SIZE,
   TABLE_PLACEMENTS,
@@ -98,10 +104,22 @@ function isUnitAvailable(
       | "pack_out_bench"
       | "ship_ready_bench"
   ]
+  // Integrated motors share their order's box: at ship-ready the box sits in
+  // the tote under its last motor.
+  const occupantIndex =
+    world.integrated && params.plan.tableId === "ship_ready_bench"
+      ? getOrderBoxUnitIndex(params.unitIndex)
+      : params.unitIndex
   return (
     getBenchOf({ object: source.group }, ctx) === params.plan.tableId &&
-    source.occupants.includes(params.unitIndex)
+    source.occupants.includes(occupantIndex)
   )
+}
+
+/** The unit whose index an integrated order's box goes by: its last motor. */
+function getOrderBoxUnitIndex(unitIndex: number): number {
+  const { firstUnitIndex, order } = getUnitInOrder(unitIndex)
+  return firstUnitIndex + order.motorCount - 1
 }
 
 /** Units waiting at a bench, or started there, for its per-unit work. */
@@ -149,7 +167,9 @@ export function getWorkBlocker(item: WorkItem, ctx: SimContext): string | null {
     assembly_bench: { container: world.finishedRack, name: "rack" },
     qc_bench: { container: world.readyRack, name: "ready rack" },
     pack_out_bench: { container: world.packingTote, name: "tote" },
-    ship_ready_bench: { container: world.carton, name: "Amazon carton" },
+    ship_ready_bench: world.integrated
+      ? { container: world.integrated.pickupTote, name: "FedEx pickup tote" }
+      : { container: world.carton, name: "Amazon carton" },
   }[
     item.plan.tableId as
       | "assembly_bench"
@@ -302,10 +322,12 @@ export function getCarryWork(
     }
   }
   if (params.tableId === "ship_ready_bench" && !world.isCartonShipped) {
-    const count = countIn(world.carton)
+    const count = countIn(world.integrated?.pickupTote ?? world.carton)
     if (count > 0)
       return {
-        label: `Seal, label and ship the carton now (${count} boxes)`,
+        label: world.integrated
+          ? `Take the FedEx tote to the door now (${count} ${count === 1 ? "box" : "boxes"})`
+          : `Seal, label and ship the carton now (${count} boxes)`,
         item: item(ctx.jobPlan.transferRows.sealAndShip),
       }
     if (
@@ -351,7 +373,10 @@ export function* runWorkItem(item: WorkItem, ctx: SimContext): SimTask {
   if (world.isCartonShipped) {
     progress.isJobActive = false
     progress.isJobComplete = true
-    ctx.statusText = `Carton shipped: ${formatUnitCount(countUnitsAt({ stage: "shipped" }, ctx))}. Cycle time ${formatSeconds(progress.cycleSeconds)}`
+    const shipped = formatUnitCount(countUnitsAt({ stage: "shipped" }, ctx))
+    ctx.statusText = ctx.world.integrated
+      ? `${SHIFT_ORDERS.length} orders out for FedEx: ${shipped}. Cycle time ${formatSeconds(progress.cycleSeconds)}`
+      : `Carton shipped: ${shipped}. Cycle time ${formatSeconds(progress.cycleSeconds)}`
   }
 }
 
@@ -431,6 +456,15 @@ export function* runBench(
 /** Run the line bench by bench until the carton ships; stops if the user takes control or a bench is blocked. */
 export function* runFullBatch(ctx: SimContext): SimTask {
   for (const tableId of ctx.jobPlan.lineTables) {
+    if (ctx.world.integrated && ctx.mode === "simulation") {
+      // Pack-out needs each order's TPU insert; fetch finished ones between benches.
+      if (tableId === "pack_out_bench") yield* ensureInsertsAtPackOut(ctx)
+      else if (
+        tableId !== ctx.jobPlan.lineTables[0] &&
+        getInsertsOnPrinters(ctx).length > 0
+      )
+        yield* collectTpuInserts(ctx)
+    }
     if (ctx.world.uvLaser && ctx.mode === "simulation") {
       // Pack-out needs every box engraved; earlier, keep the laser busy between benches.
       if (tableId === "pack_out_bench") yield* ensureBoxesAtPackOut(ctx)

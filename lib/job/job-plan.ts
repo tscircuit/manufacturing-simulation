@@ -27,7 +27,7 @@ export interface UnitStagePlan {
 }
 
 /** Which product the line makes: the boxed full kit, or the bare unit in an ESD bag. */
-export type ProductLine = "kit" | "bagged"
+export type ProductLine = "kit" | "bagged" | "integrated"
 
 /** One-off moves between benches, by what they do. */
 export interface TransferRows {

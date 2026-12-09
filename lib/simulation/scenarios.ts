@@ -6,6 +6,10 @@ import {
   getFinishedPrinters,
   refillSpacerBasket,
 } from "lib/job/printer-steps"
+import {
+  collectTpuInserts,
+  getInsertsOnPrinters,
+} from "lib/job/tpu-insert-steps"
 import type { SimContext } from "lib/simulation/sim-context"
 import type { SimTask } from "lib/tasks/coroutines"
 
@@ -22,6 +26,15 @@ export function* runBatchScenario(ctx: SimContext): SimTask {
 
 /** Collect every finished printer plate and pour the spacers into the assembly basket. */
 export function* refillSpacersScenario(ctx: SimContext): SimTask {
+  if (ctx.world.integrated) {
+    if (getInsertsOnPrinters(ctx).length === 0) {
+      ctx.statusText =
+        "No TPU insert is waiting on the printers. Use “3D prints are ready” to finish one."
+      return
+    }
+    yield* collectTpuInserts(ctx)
+    return
+  }
   if (getFinishedPrinters(ctx).length === 0 && !ctx.world.carriedTub) {
     ctx.statusText =
       "No printer has a finished plate yet. Use “3D prints ready” to finish them."

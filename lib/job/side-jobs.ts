@@ -9,6 +9,10 @@ import {
   getFinishedPrinters,
   refillSpacerBasket,
 } from "lib/job/printer-steps"
+import {
+  collectTpuInserts,
+  getInsertsOnPrinters,
+} from "lib/job/tpu-insert-steps"
 import type { TableId } from "lib/layout/station-layout"
 import type { SideJob, SimContext } from "lib/simulation/sim-context"
 import type { SimTask } from "lib/tasks/coroutines"
@@ -25,6 +29,14 @@ export function getSideJobAt(
   ctx: SimContext,
 ): SideJob | null {
   const { world } = ctx
+  if (params.tableId === "printer_bench" && world.integrated) {
+    const count = getInsertsOnPrinters(ctx).length
+    if (count === 0) return null
+    return {
+      label: `take ${count === 1 ? "the printed TPU insert" : `${count} printed TPU inserts`} to pack-out`,
+      createTask: () => collectTpuInserts(ctx),
+    }
+  }
   if (params.tableId === "printer_bench") {
     const finishedCount = getFinishedPrinters(ctx).length
     if (finishedCount === 0) return null
