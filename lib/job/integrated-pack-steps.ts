@@ -409,6 +409,10 @@ export const INTEGRATED_PACK_STAGE: JobStage = {
       closeUpView: { ...PACK_CLOSE_UP, distanceM: 0.9 },
       getFocusPoint: packFocus,
       run: closeOrderBox,
+      getBlocker: (params, ctx) =>
+        !orderOf(params).isLastInOrder || getIntegrated(ctx).booklets.length > 0
+          ? null
+          : "No booklets at pack-out. Collect them from the booklet printer.",
     },
     {
       label: "Packed box into the tote",

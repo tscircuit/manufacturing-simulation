@@ -137,6 +137,16 @@ export const INTEGRATED_BENCH_SPOTS = {
   /** Where a printed FedEx label waits, flat, before it goes on. */
   fedexLabelRest: new Vector3(-0.3, TOP, 0.27),
   pickupTote: new Vector3(-0.05, TOP, -0.05),
+  /** The P1S on its own bench. */
+  tpuPrinter: new Vector3(0, TOP, -0.05),
+  /** Where TPU pairs wait on the TPU bench before the walk to pack-out. */
+  tpuCarryStack: new Vector3(0.45, TOP, 0.1),
+  /** The booklet printer at the left end of the label bench. */
+  bookletPrinter: new Vector3(-0.6, TOP, -0.1),
+  /** Where printed sheets are trimmed, folded and stapled. */
+  bookletFinishing: new Vector3(-0.3, TOP, 0.22),
+  /** Where enclosure sets wait on the printer bench before the walk to assembly. */
+  enclosureCarryStack: new Vector3(0.1, TOP, 0.27),
 }
 
 /** The UV laser bench on the east wall. */

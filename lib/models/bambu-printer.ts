@@ -17,7 +17,7 @@ import {
   Vector3,
 } from "three"
 
-export type BambuModel = "P2S" | "H2S"
+export type BambuModel = "P2S" | "H2S" | "P1S"
 
 /** Spacing between spacers on the plate: the 42 mm face plus a 4-6 mm gap. */
 export interface BambuPrinterSpec {
@@ -46,6 +46,16 @@ export const BAMBU_PRINTERS: Record<BambuModel, BambuPrinterSpec> = {
     bedDepthM: 0.256,
     spacerPitchM: 0.048,
     estimatedPlateSeconds: 2 * 3600 + 10 * 60,
+  },
+  /** Integrated-motor line: prints one order's TPU insert pair per plate. */
+  P1S: {
+    widthM: 0.389,
+    depthM: 0.389,
+    heightM: 0.458,
+    bedWidthM: 0.256,
+    bedDepthM: 0.256,
+    spacerPitchM: 0.048,
+    estimatedPlateSeconds: 3 * 3600 + 16 * 60 + 29,
   },
   H2S: {
     widthM: 0.492,

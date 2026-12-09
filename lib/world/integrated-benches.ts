@@ -4,7 +4,11 @@ import {
   SHIFT_MOTOR_COUNT,
   SHIFT_ORDERS,
 } from "lib/job/shopify-orders"
-import type { BambuPrinter } from "lib/models/bambu-printer"
+import { type BambuPrinter, createBambuPrinter } from "lib/models/bambu-printer"
+import {
+  type BookletPrinter,
+  createBookletPrinter,
+} from "lib/models/booklet-printer"
 import {
   createLabelSheet,
   type LabelSheet,
@@ -36,7 +40,7 @@ import {
 import { createBoxMesh, createStandardMaterial } from "lib/scene/primitives"
 import { METERS_PER_INCH } from "lib/units"
 import { INTEGRATED_BENCH_SPOTS } from "lib/world/bench-spots"
-import { type Group, Vector3 } from "three"
+import { Group, Vector3 } from "three"
 
 /** A 4" x 6" FedEx label, as it lies on the lid. */
 export const FEDEX_LABEL = {
@@ -65,8 +69,17 @@ export interface IntegratedBenches {
   /** One mailer per order. */
   orderBoxes: WhiteMailerBox[]
   tpuInserts: TpuInsertState[]
-  /** Folded booklets, the top one last. */
+  /** The P1S on its own bench: it prints one order's TPU insert pair per plate. */
+  tpuPrinter: BambuPrinter
+  /** Enclosure sets (tray and cover) still on the P2S or H2S plate, by unit. */
+  enclosuresOnPlates: Array<{ unitIndex: number; printer: BambuPrinter }>
+  /** Folded booklets at pack-out, the top one last. */
   booklets: Group[]
+  /** The colour duplex laser on the label bench, its printed sheets in the tray, top last. */
+  bookletPrinter: BookletPrinter
+  printedBookletSheets: Group[]
+  /** One booklet per printed sheet, made up (trimmed, folded, stapled) when collected. */
+  bookletsToFinish: Group[]
   lidStickerSheets: LabelSheet[]
   /** Boxes with their FedEx labels wait here for the courier. */
   pickupTote: PackingTote
@@ -83,11 +96,15 @@ export interface UnitEnclosure {
 
 const SPARE_BOXES = 2
 const SPARE_FEDEX_LABELS = 4
-const SPARE_BOOKLETS = 4
+const SPARE_BOOKLETS = 2
+/** Booklets already made up at pack-out when the shift starts; the rest are printed, not yet folded. */
+const BOOKLETS_AT_PACK_OUT = 4
+/** Motors whose enclosures were printed earlier and wait at assembly; the rest are on the printer plates. */
+const ENCLOSURES_AT_ASSEMBLY = 8
 const LID_STICKER_SHEET_COUNT = 2
 const INSERT_PAIRS_PER_STACK = 2
 /** Orders whose inserts were printed earlier and wait at pack-out. */
-const INSERTS_AT_PACK_OUT = SHIFT_ORDERS.length - 2
+const INSERTS_AT_PACK_OUT = SHIFT_ORDERS.length - 1
 
 /** Where order `orderIndex`'s insert pair waits at pack-out: lower on the bench, upper on top. */
 export function getInsertStackPosition(orderIndex: number): Vector3 {
@@ -131,6 +148,71 @@ export function putInsertOnPlate(params: {
   state.printer = printer
 }
 
+/** Where booklet `level` (0 at the bottom) sits in the pack-out stack. */
+export function getBookletStackPosition(level: number): Vector3 {
+  return INTEGRATED_BENCH_SPOTS.booklets
+    .clone()
+    .add(new Vector3(0, level * BOOKLET.thicknessM, 0))
+}
+
+/** Square every booklet at pack-out up in its stack, bottom first. */
+export function restackBooklets(params: {
+  booklets: Group[]
+  bench: Group
+}): void {
+  for (const [level, booklet] of params.booklets.entries()) {
+    params.bench.add(booklet)
+    booklet.position.copy(getBookletStackPosition(level))
+    booklet.quaternion.identity()
+    booklet.rotation.y = (level % 2 === 0 ? 1 : -1) * 0.02
+    booklet.visible = true
+  }
+}
+
+/** Lay a printed enclosure set (tray and cover) on a printer's plate, slot `slot`. */
+function putEnclosureOnPlate(params: {
+  enclosure: UnitEnclosure
+  printer: BambuPrinter
+  slot: number
+}): void {
+  const { enclosure, printer, slot } = params
+  const x = (slot - 0.5) * 0.06
+  printer.plate.add(enclosure.tray, enclosure.cover.group)
+  enclosure.tray.position.set(x, 0.002, -0.035)
+  enclosure.cover.group.position.set(x, 0.002, 0.035)
+  enclosure.tray.quaternion.identity()
+  enclosure.cover.group.quaternion.identity()
+}
+
+/**
+ * Stack every enclosure set still waiting at the assembly bench by colour,
+ * the lowest unit number on top. Call after more arrive from the printers.
+ */
+export function restackEnclosures(params: {
+  table: Group
+  enclosures: Array<UnitEnclosure | null>
+}): void {
+  for (const color of ["black", "gray"] as const) {
+    const waiting = params.enclosures.filter(
+      (enclosure, unitIndex): enclosure is UnitEnclosure =>
+        enclosure !== null &&
+        getUnitInOrder(unitIndex).order.color === color &&
+        (enclosure.tray.parent === params.table ||
+          enclosure.tray.parent === null),
+    )
+    stackEnclosureParts({
+      table: params.table,
+      color,
+      trays: waiting.map((part) => part.tray),
+      covers: waiting
+        .map((part) => part.cover)
+        .filter(
+          (cover) => cover.group.parent === params.table || !cover.group.parent,
+        ),
+    })
+  }
+}
+
 function stackEnclosureParts(params: {
   table: Group
   color: EnclosureColor
@@ -165,34 +247,35 @@ export function setUpIntegratedAssembly(params: {
 }): Array<UnitEnclosure | null> {
   params.spacerBasket.removeFromParent()
   params.spacerStock.length = 0
-  const enclosures = Array.from(
+  const enclosures: Array<UnitEnclosure | null> = Array.from(
     { length: SHIFT_MOTOR_COUNT },
     (_, unitIndex) => {
       const { color } = getUnitInOrder(unitIndex).order
       return {
-        color,
         tray: createEnclosureTray({ color }),
         cover: createEnclosureCover({ color }),
       }
     },
   )
-  for (const color of ["black", "gray"] as const) {
-    const ofColor = enclosures.filter((part) => part.color === color)
-    stackEnclosureParts({
-      table: params.table,
-      color,
-      trays: ofColor.map((part) => part.tray),
-      covers: ofColor.map((part) => part.cover),
-    })
-  }
-  return enclosures.map(({ tray, cover }) => ({ tray, cover }))
+  // The later motors' enclosures are still on the printers (see setUpIntegratedPacking).
+  restackEnclosures({
+    table: params.table,
+    enclosures: enclosures.map((enclosure, unitIndex) =>
+      unitIndex < ENCLOSURES_AT_ASSEMBLY ? enclosure : null,
+    ),
+  })
+  return enclosures
 }
 
 /** Pack-out and ship-ready set up for orders: mailers, inserts, booklets, stickers, FedEx. */
 export function setUpIntegratedPacking(params: {
   packOutBench: Group
   shipReadyBench: Group
-  printers: BambuPrinter[]
+  labelBench: Group
+  tpuBench: Group
+  /** The P2S and H2S, which print the enclosures on this line. */
+  enclosurePrinters: BambuPrinter[]
+  enclosures: Array<UnitEnclosure | null>
 }): IntegratedBenches {
   const { packOutBench, shipReadyBench } = params
   const spots = INTEGRATED_BENCH_SPOTS
@@ -218,35 +301,69 @@ export function setUpIntegratedPacking(params: {
       isPrinted: false,
     }),
   )
-  // The earlier orders' inserts were printed already; the last two have
-  // just finished on the P2S and H2S.
+  // The earlier orders' inserts were printed already; the last one has
+  // just finished on the P1S.
+  const tpuPrinter = createBambuPrinter("P1S")
+  tpuPrinter.group.position.copy(spots.tpuPrinter)
+  params.tpuBench.add(tpuPrinter.group)
   for (const state of tpuInserts) {
     if (state.orderIndex < INSERTS_AT_PACK_OUT)
       stackInsertAtPackOut({ state, bench: packOutBench })
     else {
-      const printer = params.printers[state.orderIndex - INSERTS_AT_PACK_OUT]
-      putInsertOnPlate({ state, printer })
+      putInsertOnPlate({ state, printer: tpuPrinter })
       state.isPrinted = true
     }
   }
 
-  const booklets = Array.from(
+  // The last four motors' enclosures have just finished, two on each printer.
+  const enclosuresOnPlates: IntegratedBenches["enclosuresOnPlates"] = []
+  for (const [unitIndex, enclosure] of params.enclosures.entries()) {
+    if (!enclosure || unitIndex < ENCLOSURES_AT_ASSEMBLY) continue
+    const offset = unitIndex - ENCLOSURES_AT_ASSEMBLY
+    const printer = params.enclosurePrinters[Math.floor(offset / 2) % 2]
+    putEnclosureOnPlate({ enclosure, printer, slot: offset % 2 })
+    enclosuresOnPlates.push({ unitIndex, printer })
+  }
+
+  const allBooklets = Array.from(
     { length: SHIFT_ORDERS.length + SPARE_BOOKLETS },
-    (_, level) => {
+    () => {
       const booklet = createSticker({
         widthM: BOOKLET.widthM,
         lengthM: BOOKLET.lengthM,
         artwork: "booklet",
       })
       booklet.scale.y = BOOKLET.thicknessM / 0.0003
-      booklet.position
-        .copy(spots.booklets)
-        .add(new Vector3(0, level * BOOKLET.thicknessM, 0))
-      booklet.rotation.y = (level % 2 === 0 ? 1 : -1) * 0.02
-      packOutBench.add(booklet)
       return booklet
     },
   )
+  const booklets = allBooklets.slice(0, BOOKLETS_AT_PACK_OUT)
+  restackBooklets({ booklets, bench: packOutBench })
+  // The rest are printed duplex sheets in the booklet printer's tray.
+  const bookletPrinter = createBookletPrinter()
+  bookletPrinter.group.position.copy(spots.bookletPrinter)
+  params.labelBench.add(bookletPrinter.group)
+  const bookletsToFinish = allBooklets.slice(BOOKLETS_AT_PACK_OUT)
+  const sheetMaterial = createStandardMaterial({
+    color: 0xf6f6f2,
+    roughness: 0.9,
+  })
+  const printedBookletSheets = bookletsToFinish.map((booklet, level) => {
+    booklet.visible = false
+    bookletPrinter.group.add(booklet)
+    const sheet = new Group()
+    sheet.add(
+      createBoxMesh({
+        size: [0.216, 0.0004, 0.279],
+        material: sheetMaterial,
+        position: [0, 0.0002, 0],
+      }),
+    )
+    bookletPrinter.outputTray.add(sheet)
+    sheet.position.y = level * 0.0004
+    sheet.rotation.y = (level % 2 === 0 ? 1 : -1) * 0.015
+    return sheet
+  })
 
   const lidStickerSheets = Array.from(
     { length: LID_STICKER_SHEET_COUNT },
@@ -293,7 +410,12 @@ export function setUpIntegratedPacking(params: {
   return {
     orderBoxes: allBoxes.slice(0, SHIFT_ORDERS.length),
     tpuInserts,
+    tpuPrinter,
+    enclosuresOnPlates,
     booklets,
+    bookletPrinter,
+    printedBookletSheets,
+    bookletsToFinish,
     lidStickerSheets,
     pickupTote,
     fedexPrinter,

@@ -52,7 +52,10 @@ import {
   scatter,
   setOutMotorCable,
 } from "lib/world/create-world"
-import { stackInsertAtPackOut } from "lib/world/integrated-benches"
+import {
+  restackBooklets,
+  stackInsertAtPackOut,
+} from "lib/world/integrated-benches"
 import { type Object3D, Vector3 } from "three"
 
 /** The line benches a session can start at, each with a full batch ready for it. */
@@ -174,6 +177,26 @@ function testUnitInstantly(
 }
 
 /** Integrated line: fetch any TPU inserts still on the printers to pack-out. */
+/** The enclosure sets on the P2S and H2S plates were collected: assembly takes them from wherever they are. */
+function collectEnclosuresInstantly(ctx: SimContext): void {
+  const { integrated } = ctx.world
+  if (integrated) integrated.enclosuresOnPlates = []
+}
+
+/** The printed manuals were trimmed, folded, stapled and taken to pack-out, under the ones already there. */
+function finishBookletsInstantly(ctx: SimContext): void {
+  const { integrated } = ctx.world
+  if (!integrated || integrated.bookletsToFinish.length === 0) return
+  for (const sheet of integrated.printedBookletSheets) sheet.removeFromParent()
+  integrated.booklets.unshift(...integrated.bookletsToFinish)
+  integrated.printedBookletSheets = []
+  integrated.bookletsToFinish = []
+  restackBooklets({
+    booklets: integrated.booklets,
+    bench: ctx.world.tables.pack_out_bench,
+  })
+}
+
 function stackAllInsertsInstantly(ctx: SimContext): void {
   const { integrated } = ctx.world
   if (!integrated) return
@@ -446,6 +469,7 @@ export function setUpLineAt(
     }
   } else {
     if (depth >= 1) {
+      collectEnclosuresInstantly(ctx)
       for (const unitIndex of unitIndices)
         assembleUnitInstantly({ unitIndex }, ctx)
       moveShuttle({ shuttle: FINISHED_RACK_SHUTTLE, toNextBench: true }, ctx)
@@ -456,7 +480,10 @@ export function setUpLineAt(
       moveShuttle({ shuttle: FINISHED_RACK_SHUTTLE, toNextBench: false }, ctx)
       moveShuttle({ shuttle: READY_RACK_SHUTTLE, toNextBench: true }, ctx)
     }
-    if (depth >= 2) stackAllInsertsInstantly(ctx)
+    if (depth >= 2) {
+      stackAllInsertsInstantly(ctx)
+      finishBookletsInstantly(ctx)
+    }
     if (depth >= 3) {
       for (const unitIndex of unitIndices)
         if (ctx.world.integrated) packIntoOrderInstantly({ unitIndex }, ctx)

@@ -213,7 +213,7 @@ test(
 )
 
 test(
-  "during a simulated batch, Collect labels waits for the current unit instead of stopping the batch",
+  "during a simulated batch, Collect labels runs now and the batch picks back up after",
   () => {
     const simulation = new ManufacturingSimulation()
     const { ctx } = simulation
@@ -221,16 +221,112 @@ test(
     simulation.step(1)
     simulation.printLabelsNow()
     simulation.startScenario("collect_labels")
-    expect(ctx.progress.pendingSideJob?.label).toContain("label sheets")
+    // The batch waits at its bench while the operator goes for the labels.
+    expect(simulation.heldWorkLabels).toHaveLength(1)
+    expect(ctx.world.units[0].stage).toBe("raw")
     for (
       let elapsedSeconds = 0;
-      ctx.world.labelPrinter.printedSheets.length > 0 && elapsedSeconds < 900;
+      ctx.world.labelPrinter.printedSheets.length > 0 && elapsedSeconds < 300;
       elapsedSeconds += 0.05
     )
       simulation.step(0.05)
     expect(ctx.world.labelPrinter.printedSheets.length).toBe(0)
+    expect(ctx.world.units[0].stage).toBe("raw")
+    for (
+      let elapsedSeconds = 0;
+      ctx.world.units[0].stage === "raw" && elapsedSeconds < 900;
+      elapsedSeconds += 0.05
+    )
+      simulation.step(0.05)
+    expect(simulation.heldWorkLabels).toHaveLength(0)
     expect(ctx.world.units[0].stage).toBe("assembled")
     expect(simulation.isTaskRunning).toBe(true)
+  },
+  { timeout: 120_000 },
+)
+
+test("a job button with nothing to do says why and leaves the running work alone", () => {
+  const simulation = new ManufacturingSimulation()
+  const { ctx } = simulation
+  simulation.startScenario("run_batch")
+  simulation.step(1)
+  simulation.startScenario("collect_labels")
+  expect(ctx.statusText).toContain("hasn't printed any sheets")
+  expect(simulation.heldWorkLabels).toHaveLength(0)
+  expect(simulation.isTaskRunning).toBe(true)
+  expect(simulation.isTaskPaused).toBe(false)
+})
+
+test(
+  "paused mid-assembly, walking to QC and back: E at the assembly bench carries on where it stopped",
+  () => {
+    const simulation = new ManufacturingSimulation()
+    simulation.setMode("game")
+    const { ctx } = simulation
+    const { world } = ctx
+    standAt({ simulation, station: STATIONS.assembly })
+    simulation.runGameAction("bench")
+    for (
+      let elapsedSeconds = 0;
+      !ctx.statusText.includes("driving long screw 2") && elapsedSeconds < 300;
+      elapsedSeconds += 0.05
+    )
+      simulation.step(0.05)
+    simulation.runGameAction("bench")
+    expect(simulation.isTaskPaused).toBe(true)
+    standAt({ simulation, station: STATIONS.qc })
+    simulation.step(0.05)
+    // Nothing at QC yet, but the operator is free: C or the assembly bench picks it back up.
+    expect(simulation.getGameActions().resumeLabel).not.toBeNull()
+    standAt({ simulation, station: STATIONS.assembly })
+    simulation.step(0.05)
+    expect(simulation.getGameActions().resumeHereLabel).toBe(
+      "Carry on where you left off",
+    )
+    expect(simulation.runGameAction("bench")).toBe(true)
+    for (
+      let elapsedSeconds = 0;
+      world.units[0].stage !== "assembled" && elapsedSeconds < 300;
+      elapsedSeconds += 0.05
+    )
+      simulation.step(0.05)
+    expect(world.units[0].stage).toBe("assembled")
+  },
+  { timeout: 120_000 },
+)
+
+test(
+  "paused mid-assembly in game mode, Run the line goes back to it first, then runs the batch",
+  () => {
+    const simulation = new ManufacturingSimulation()
+    simulation.setMode("game")
+    const { ctx } = simulation
+    const { world } = ctx
+    standAt({ simulation, station: STATIONS.assembly })
+    simulation.runGameAction("bench")
+    for (
+      let elapsedSeconds = 0;
+      !ctx.statusText.includes("driving long screw 2") && elapsedSeconds < 300;
+      elapsedSeconds += 0.05
+    )
+      simulation.step(0.05)
+    simulation.runGameAction("bench")
+    standAt({ simulation, station: STATIONS.qc })
+    simulation.step(0.05)
+    simulation.setMode("simulation")
+    simulation.startScenario("run_batch")
+    expect(simulation.heldWorkLabels).toHaveLength(0)
+    for (
+      let elapsedSeconds = 0;
+      world.units[1].stage === "raw" && elapsedSeconds < 600;
+      elapsedSeconds += 0.05
+    )
+      simulation.step(0.05)
+    const unit = world.units[0]
+    expect(unit.stage).toBe("assembled")
+    expect(
+      unit.longScrews.every((screw) => screw.parent === unit.motor.group),
+    ).toBe(true)
   },
   { timeout: 120_000 },
 )

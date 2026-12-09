@@ -117,6 +117,10 @@ export function ManufacturingSimulationViewer(
             detailsRef={controlDetailsRef}
             mode={hud.mode}
             productLine={hud.productLine}
+            jobButtons={hud.jobButtons}
+            heldWork={hud.heldWork}
+            isWorking={hud.isWorking}
+            onCarryOn={() => runtimeRef.current?.carryOn()}
             jobUnitCount={hud.jobUnitCount}
             onJobUnitCountChange={(unitCount) =>
               runtimeRef.current?.setJobUnitCount(unitCount)

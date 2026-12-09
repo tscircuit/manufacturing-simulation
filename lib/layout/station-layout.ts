@@ -9,6 +9,7 @@ export type TableId =
   | "printer_bench"
   | "label_bench"
   | "laser_bench"
+  | "tpu_bench"
 
 /**
  * Units per batch: the motor foam stand, both racks and the tote each hold a
@@ -95,13 +96,27 @@ export const TABLE_PLACEMENTS: Record<TableId, TablePlacement> = {
     centerZM: 5.6 + 2 * LINE_TABLE_PITCH_M,
     label: "UV laser",
   }),
+  // Integrated-motor line only, where the kit line's laser stands: the P1S
+  // that prints the TPU inserts.
+  tpu_bench: placeOnEastWall({
+    centerZM: 5.6 + 2 * LINE_TABLE_PITCH_M,
+    label: "TPU printer (P1S)",
+  }),
 }
 
 /** Which benches stand where. A bench missing from the layout isn't on the floor. */
 export type TableLayout = Partial<Record<TableId, TablePlacement>>
 
 /** The full kit line: assembly, QC, pack-out and ship-ready, plus printers, labels and the box laser. */
-export const KIT_TABLE_LAYOUT: TableLayout = TABLE_PLACEMENTS
+export const KIT_TABLE_LAYOUT: TableLayout = {
+  assembly_bench: TABLE_PLACEMENTS.assembly_bench,
+  qc_bench: TABLE_PLACEMENTS.qc_bench,
+  pack_out_bench: TABLE_PLACEMENTS.pack_out_bench,
+  ship_ready_bench: TABLE_PLACEMENTS.ship_ready_bench,
+  printer_bench: TABLE_PLACEMENTS.printer_bench,
+  label_bench: TABLE_PLACEMENTS.label_bench,
+  laser_bench: TABLE_PLACEMENTS.laser_bench,
+}
 
 /**
  * The bare-unit line has no assembly bench: boards start at QC. QC, bagging
@@ -117,8 +132,9 @@ export const BARE_UNIT_TABLE_LAYOUT: TableLayout = {
 }
 
 /**
- * The integrated motor line uses the kit's benches, printers and label
- * printer. Its boxes aren't engraved, so there's no laser bench.
+ * The integrated motor line uses the kit's benches. The P2S and H2S print
+ * the motor enclosures; a P1S on its own bench, where the kit's laser stands,
+ * prints the TPU inserts. The label bench also has the booklet printer.
  */
 export const INTEGRATED_TABLE_LAYOUT: TableLayout = {
   assembly_bench: TABLE_PLACEMENTS.assembly_bench,
@@ -127,6 +143,7 @@ export const INTEGRATED_TABLE_LAYOUT: TableLayout = {
   ship_ready_bench: TABLE_PLACEMENTS.ship_ready_bench,
   printer_bench: TABLE_PLACEMENTS.printer_bench,
   label_bench: TABLE_PLACEMENTS.label_bench,
+  tpu_bench: TABLE_PLACEMENTS.tpu_bench,
 }
 
 /** Placements in a layout, for checking where the floor is free. */
@@ -186,6 +203,14 @@ export const STATIONS = {
   labelPrinter: {
     tableId: "label_bench",
     alongTableM: 0,
+    standoffFromEdgeM: 0.3,
+  },
+  /** In front of the P1S on the TPU printer bench. */
+  p1s: { tableId: "tpu_bench", alongTableM: 0, standoffFromEdgeM: 0.32 },
+  /** In front of the booklet printer at the left end of the label bench. */
+  bookletPrinter: {
+    tableId: "label_bench",
+    alongTableM: -0.6,
     standoffFromEdgeM: 0.3,
   },
   /** In front of the UV laser's slide. */

@@ -5,9 +5,11 @@ import {
   SHIFT_MOTOR_COUNT,
   SHIFT_ORDERS,
 } from "lib/job/shopify-orders"
-import { OUTBOUND_SPOT } from "lib/layout/station-layout"
+import { getStationStandPose } from "lib/layout/get-station-stand-pose"
+import { OUTBOUND_SPOT, STATIONS } from "lib/layout/station-layout"
 import { TPU_INSERT } from "lib/models/tpu-insert"
 import { WHITE_MAILER_BOX } from "lib/models/white-mailer-box"
+import { getJobButtons } from "lib/simulation/job-buttons"
 import { ManufacturingSimulation } from "lib/simulation/manufacturing-simulation"
 import { BOOKLET } from "lib/world/integrated-benches"
 import { Vector3 } from "three"
@@ -48,7 +50,7 @@ test("the insert and booklet fit the 7 x 4 x 3 in mailer", () => {
   expect(BOOKLET.lengthM).toBeLessThanOrEqual(inner.widthM + 0.0001)
 })
 
-test("the integrated floor: no laser or Amazon carton; inserts at pack-out and on both printers", () => {
+test("the integrated floor: no laser or Amazon carton; TPU on the P1S, enclosures on the P2S and H2S, manuals in the booklet printer", () => {
   const simulation = new ManufacturingSimulation({ productLine: "integrated" })
   const { world, tableLayout, progress } = simulation.ctx
   expect(progress.unitCount).toBe(SHIFT_MOTOR_COUNT)
@@ -58,11 +60,20 @@ test("the integrated floor: no laser or Amazon carton; inserts at pack-out and o
   const integrated = world.integrated
   if (!integrated) throw new Error("The integrated line has its benches")
   expect(integrated.orderBoxes).toHaveLength(SHIFT_ORDERS.length)
+  // The P1S prints TPU; the P2S and H2S print enclosures; the booklet printer the manuals.
   const onPrinters = integrated.tpuInserts.filter((state) => state.printer)
-  expect(onPrinters).toHaveLength(2)
-  expect(new Set(onPrinters.map((state) => state.printer?.model))).toEqual(
-    new Set(["P2S", "H2S"]),
-  )
+  expect(onPrinters).toHaveLength(1)
+  expect(onPrinters[0].printer).toBe(integrated.tpuPrinter)
+  expect(integrated.tpuPrinter.model).toBe("P1S")
+  expect(integrated.tpuPrinter.group.parent).toBe(world.tables.tpu_bench)
+  expect(integrated.enclosuresOnPlates.length).toBeGreaterThan(0)
+  expect(
+    new Set(integrated.enclosuresOnPlates.map((item) => item.printer.model)),
+  ).toEqual(new Set(["P2S", "H2S"]))
+  expect(integrated.bookletsToFinish.length).toBeGreaterThan(0)
+  expect(
+    integrated.booklets.length + integrated.bookletsToFinish.length,
+  ).toBeGreaterThanOrEqual(SHIFT_ORDERS.length)
   for (const [unitIndex, unit] of world.units.entries()) {
     if (unitIndex >= SHIFT_MOTOR_COUNT) continue
     expect(unit.enclosureTray).not.toBeNull()
@@ -134,8 +145,75 @@ test("jumping to ship-ready has every order boxed in the tote", () => {
   expect(getOccupants(world.packingTote)).toHaveLength(SHIFT_ORDERS.length)
   for (const unit of world.units.slice(0, SHIFT_MOTOR_COUNT))
     expect(unit.stage).toBe("packed")
-  // No insert is left on a printer.
+  // No insert, enclosure or manual is left at a printer.
   expect(world.integrated?.tpuInserts.every((state) => !state.printer)).toBe(
     true,
   )
+  expect(world.integrated?.enclosuresOnPlates).toHaveLength(0)
+  expect(world.integrated?.bookletsToFinish).toHaveLength(0)
+  for (const unit of world.units.slice(0, SHIFT_MOTOR_COUNT))
+    if (getUnitInOrder(world.units.indexOf(unit)).isLastInOrder)
+      expect(unit.booklet?.parent).toBe(unit.box.group)
+})
+
+test(
+  "mid-assembly, Fetch TPU inserts runs now; the shift carries on after and still ships every order",
+  () => {
+    const simulation = new ManufacturingSimulation({
+      productLine: "integrated",
+    })
+    const { ctx } = simulation
+    const integrated = ctx.world.integrated
+    if (!integrated) throw new Error("The integrated line has its benches")
+    simulation.startScenario("run_batch")
+    for (
+      let elapsedSeconds = 0;
+      !ctx.progress.isOperatorBusy && elapsedSeconds < 300;
+      elapsedSeconds += 0.05
+    )
+      simulation.step(0.05)
+    simulation.step(3)
+    simulation.startScenario("collect_tpu")
+    expect(simulation.heldWorkLabels).toHaveLength(1)
+    for (
+      let elapsedSeconds = 0;
+      integrated.tpuInserts.some((state) => state.printer) &&
+      elapsedSeconds < 300;
+      elapsedSeconds += 0.05
+    )
+      simulation.step(0.05)
+    expect(integrated.tpuInserts.every((state) => !state.printer)).toBe(true)
+    simulation.runUntilIdle({ dtSeconds: 0.05, maxSeconds: 6000 })
+    expect(simulation.heldWorkLabels).toHaveLength(0)
+    expect(ctx.progress.isJobComplete).toBe(true)
+    expect(getOccupants(integrated.pickupTote)).toHaveLength(
+      SHIFT_ORDERS.length,
+    )
+  },
+  { timeout: 120_000 },
+)
+
+test("in game mode the P1S bench collects the TPU insert, and the menu lists each job with what's waiting", () => {
+  const simulation = new ManufacturingSimulation({ productLine: "integrated" })
+  simulation.setMode("game")
+  const { ctx } = simulation
+  const pose = getStationStandPose(STATIONS.p1s, ctx.tableLayout)
+  ctx.operator.position.set(pose.x, 0, pose.z)
+  ctx.operator.ccwYawRadians = pose.ccwYawRadians
+  expect(simulation.getGameActions().benchAction?.label).toContain("TPU")
+  const jobs = getJobButtons({ hasHeldWork: false }, ctx)
+  expect(jobs.map((job) => job.scenarioId)).toEqual([
+    "run_batch",
+    "collect_enclosures",
+    "collect_tpu",
+    "collect_booklets",
+    "collect_labels",
+  ])
+  expect(jobs.find((job) => job.scenarioId === "collect_tpu")?.label).toContain(
+    "(1)",
+  )
+  // Nothing printed on the label printer yet: that button waits.
+  expect(
+    jobs.find((job) => job.scenarioId === "collect_labels")?.blockedReason,
+  ).not.toBeNull()
 })

@@ -19,6 +19,7 @@ import {
   getEquipmentPadAtOperator,
   getPadJob,
 } from "lib/simulation/equipment-pads"
+import { getJobButtons } from "lib/simulation/job-buttons"
 import type { LineStartId } from "lib/simulation/line-setup"
 import {
   type GameActionKind,
@@ -360,6 +361,12 @@ export class ViewerRuntime {
     this.emitHud()
   }
 
+  /** Unpause, or go back to the work set aside most recently. */
+  carryOn(): void {
+    this.simulation.carryOn()
+    this.emitHud()
+  }
+
   runGameAction(actionKind: GameActionKind): void {
     this.simulation.runGameAction(actionKind)
     this.emitHud()
@@ -514,7 +521,11 @@ export class ViewerRuntime {
 
   /** A floating sign over each 3D printer with its plate status or print progress. */
   private updatePrinterSigns(world: ManufacturingWorld): void {
-    for (const [index, printer] of world.printers.entries()) {
+    // The integrated line's P1S sits on its own bench, outside the printer list.
+    const printers = world.integrated
+      ? [...world.printers, world.integrated.tpuPrinter]
+      : world.printers
+    for (const [index, printer] of printers.entries()) {
       const text =
         getTpuPrinterStatusText(printer, this.simulation.ctx) ??
         getPrinterStatusText(printer)
@@ -532,7 +543,7 @@ export class ViewerRuntime {
     }
     const laser = world.uvLaser
     if (!laser) return
-    const laserIndex = world.printers.length
+    const laserIndex = printers.length
     const text = getLaserStatusText(laser)
     const sign = this.printerSigns[laserIndex]
     if (sign?.text === text) return
@@ -657,7 +668,9 @@ export class ViewerRuntime {
     const standingOn = getEquipmentPadAtOperator(ctx)
     for (const { pad, mesh } of this.equipmentPads) {
       mesh.visible =
-        ctx.mode === "game" && Boolean(ctx.tableLayout[pad.tableId])
+        ctx.mode === "game" &&
+        Boolean(ctx.tableLayout[pad.tableId]) &&
+        (pad.id !== "booklet_printer" || Boolean(ctx.world.integrated))
       if (!mesh.visible) continue
       const hasJob = getPadJob(pad, ctx) !== null
       const isStandingOn = standingOn === pad
@@ -736,6 +749,7 @@ export class ViewerRuntime {
       walkingSeconds: Math.max(0, progress.cycleSeconds - stepSeconds),
       cycleSeconds: progress.cycleSeconds,
       benchPromptLabel:
+        actions.resumeHereLabel ??
         (actions.sideJobAction &&
           actions.sideJobAction.label.charAt(0).toUpperCase() +
             actions.sideJobAction.label.slice(1)) ??
@@ -749,12 +763,28 @@ export class ViewerRuntime {
       labelsAtPackOut: countLabelsAtPackOut(ctx.world),
       printedLabelSheets: ctx.world.labelPrinter.printedSheets.length,
       spacersInBasket: ctx.world.spacerStock.length,
+      jobButtons: getJobButtons(
+        { hasHeldWork: this.simulation.heldWorkLabels.length > 0 },
+        ctx,
+      ),
+      heldWork: this.simulation.heldWorkLabels,
+      isWorking: this.simulation.isTaskRunning && !this.simulation.isTaskPaused,
       printerLines: [
-        ...ctx.world.printers.map(
+        ...[
+          ...ctx.world.printers,
+          ...(ctx.world.integrated ? [ctx.world.integrated.tpuPrinter] : []),
+        ].map(
           (printer) =>
             getTpuPrinterStatusText(printer, ctx) ??
             getPrinterStatusText(printer),
         ),
+        ...(ctx.world.integrated
+          ? [
+              ctx.world.integrated.bookletsToFinish.length > 0
+                ? `Booklet printer: ${ctx.world.integrated.bookletsToFinish.length} manuals printed, to fold`
+                : "Booklet printer: idle",
+            ]
+          : []),
         ...(ctx.world.uvLaser ? [getLaserStatusText(ctx.world.uvLaser)] : []),
       ],
     })

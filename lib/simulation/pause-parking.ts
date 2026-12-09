@@ -20,6 +20,8 @@ export interface ParkedObject {
   worldPosition: Vector3
   worldQuaternion: Quaternion
   hand: OperatorHand | null
+  /** Carried on the body (rack, tote, carton): carried again once picked back up. */
+  wasCarried: boolean
 }
 
 /** Rest height under a point: a bench top if it's over one, otherwise the floor. */
@@ -71,6 +73,10 @@ export function parkHeldWork(ctx: SimContext): ParkedObject[] {
     }
   }
   candidates.push(...getObjectsInTransit(ctx))
+  // A load carried on the body (the rack, a tote) goes down too.
+  for (const child of operator.group.children)
+    if (child.userData.isCarried && !candidates.includes(child))
+      candidates.push(child)
   const parked: ParkedObject[] = []
   for (const object of candidates) {
     const parent = object.parent
@@ -86,7 +92,9 @@ export function parkHeldWork(ctx: SimContext): ParkedObject[] {
       worldPosition,
       worldQuaternion,
       hand: handFor.get(object) ?? null,
+      wasCarried: object.userData.isCarried === true,
     })
+    object.userData.isCarried = false
     world.root.attach(object)
     object.updateWorldMatrix(true, true)
     const bounds = new Box3().setFromObject(object)
@@ -97,6 +105,7 @@ export function parkHeldWork(ctx: SimContext): ParkedObject[] {
     object.position.y -= bounds.min.y - surfaceM - 0.0005
   }
   for (const hand of operator.hands) hand.heldObject = null
+  operator.isCarryingLoad = false
   return parked
 }
 
@@ -145,5 +154,9 @@ export function* unparkWork(
     entry.object.position.copy(entry.localPosition)
     entry.object.quaternion.copy(entry.localQuaternion)
     if (entry.hand) entry.hand.heldObject = entry.object
+    if (entry.wasCarried) {
+      entry.object.userData.isCarried = true
+      if (entry.parent === operator.group) operator.isCarryingLoad = true
+    }
   }
 }

@@ -1,3 +1,9 @@
+import {
+  collectBooklets,
+  collectEnclosures,
+  countBookletsToFinish,
+  countEnclosuresOnPlates,
+} from "lib/job/enclosure-and-booklet-steps"
 import { collectPrintedLabels } from "lib/job/label-collection"
 import {
   getLaserJobLabel,
@@ -29,14 +35,9 @@ export function getSideJobAt(
   ctx: SimContext,
 ): SideJob | null {
   const { world } = ctx
-  if (params.tableId === "printer_bench" && world.integrated) {
-    const count = getInsertsOnPrinters(ctx).length
-    if (count === 0) return null
-    return {
-      label: `take ${count === 1 ? "the printed TPU insert" : `${count} printed TPU inserts`} to pack-out`,
-      createTask: () => collectTpuInserts(ctx),
-    }
-  }
+  if (params.tableId === "tpu_bench") return getTpuJob(ctx)
+  if (params.tableId === "printer_bench" && world.integrated)
+    return getEnclosureJob(ctx)
   if (params.tableId === "printer_bench") {
     const finishedCount = getFinishedPrinters(ctx).length
     if (finishedCount === 0) return null
@@ -52,15 +53,48 @@ export function getSideJobAt(
       createTask: () => runLaserJob({}, ctx),
     }
   }
-  if (params.tableId === "label_bench") {
-    const sheetCount = world.labelPrinter.printedSheets.length
-    if (sheetCount === 0) return null
-    return {
-      label: `take ${sheetCount} printed label ${sheetCount === 1 ? "sheet" : "sheets"} to pack-out`,
-      createTask: () => collectPrintedLabels(ctx),
-    }
-  }
+  if (params.tableId === "label_bench")
+    return getLabelJob(ctx) ?? getBookletJob(ctx)
   return null
+}
+
+export function getLabelJob(ctx: SimContext): SideJob | null {
+  const sheetCount = ctx.world.labelPrinter.printedSheets.length
+  if (sheetCount === 0) return null
+  return {
+    label: `take ${sheetCount} printed label ${sheetCount === 1 ? "sheet" : "sheets"} to pack-out`,
+    createTask: () => collectPrintedLabels(ctx),
+  }
+}
+
+/** Integrated line: the P1S's finished TPU insert to pack-out. */
+export function getTpuJob(ctx: SimContext): SideJob | null {
+  const count = getInsertsOnPrinters(ctx).length
+  if (count === 0) return null
+  return {
+    label: `take ${count === 1 ? "the printed TPU insert" : `${count} printed TPU inserts`} to pack-out`,
+    createTask: () => collectTpuInserts(ctx),
+  }
+}
+
+/** Integrated line: the P2S and H2S enclosure sets to the assembly bench. */
+export function getEnclosureJob(ctx: SimContext): SideJob | null {
+  const count = countEnclosuresOnPlates(ctx)
+  if (count === 0) return null
+  return {
+    label: `take ${count} printed enclosure ${count === 1 ? "set" : "sets"} to assembly`,
+    createTask: () => collectEnclosures(ctx),
+  }
+}
+
+/** Integrated line: finish the printed booklets and take them to pack-out. */
+export function getBookletJob(ctx: SimContext): SideJob | null {
+  const count = countBookletsToFinish(ctx)
+  if (count === 0) return null
+  return {
+    label: `fold and staple ${count} printed ${count === 1 ? "booklet" : "booklets"}, take them to pack-out`,
+    createTask: () => collectBooklets(ctx),
+  }
 }
 
 /** Run a side job asked for during a bench run, now that the operator is between units with empty hands. */

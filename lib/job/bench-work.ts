@@ -1,4 +1,10 @@
 import { getBenchOf, getOccupants, hasFreeSlot } from "lib/job/container-slots"
+import {
+  collectBooklets,
+  collectEnclosures,
+  countBookletsToFinish,
+  countEnclosuresOnPlates,
+} from "lib/job/enclosure-and-booklet-steps"
 import type { JobRow, UnitStagePlan } from "lib/job/job-plan"
 import {
   ensureBoxesAtPackOut,
@@ -7,11 +13,7 @@ import {
 } from "lib/job/laser-steps"
 import { getUnitInOrder, SHIFT_ORDERS } from "lib/job/shopify-orders"
 import { runPendingSideJob } from "lib/job/side-jobs"
-import {
-  collectTpuInserts,
-  ensureInsertsAtPackOut,
-  getInsertsOnPrinters,
-} from "lib/job/tpu-insert-steps"
+import { ensureInsertsAtPackOut } from "lib/job/tpu-insert-steps"
 import {
   BATCH_SIZE,
   TABLE_PLACEMENTS,
@@ -457,13 +459,13 @@ export function* runBench(
 export function* runFullBatch(ctx: SimContext): SimTask {
   for (const tableId of ctx.jobPlan.lineTables) {
     if (ctx.world.integrated && ctx.mode === "simulation") {
-      // Pack-out needs each order's TPU insert; fetch finished ones between benches.
-      if (tableId === "pack_out_bench") yield* ensureInsertsAtPackOut(ctx)
-      else if (
-        tableId !== ctx.jobPlan.lineTables[0] &&
-        getInsertsOnPrinters(ctx).length > 0
-      )
-        yield* collectTpuInserts(ctx)
+      // Fetch what each bench needs from the printers before working there.
+      if (tableId === "assembly_bench" && countEnclosuresOnPlates(ctx) > 0)
+        yield* collectEnclosures(ctx)
+      if (tableId === "pack_out_bench") {
+        yield* ensureInsertsAtPackOut(ctx)
+        if (countBookletsToFinish(ctx) > 0) yield* collectBooklets(ctx)
+      }
     }
     if (ctx.world.uvLaser && ctx.mode === "simulation") {
       // Pack-out needs every box engraved; earlier, keep the laser busy between benches.

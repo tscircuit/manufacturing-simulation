@@ -1072,7 +1072,10 @@ export function createWorld(
     ? setUpIntegratedPacking({
         packOutBench: tables.pack_out_bench,
         shipReadyBench: tables.ship_ready_bench,
-        printers: printerBench.printers,
+        labelBench: tables.label_bench,
+        tpuBench: tables.tpu_bench,
+        enclosurePrinters: printerBench.printers,
+        enclosures,
       })
     : null
   const labelPrinter = populateLabelBench(tables.label_bench)

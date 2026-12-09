@@ -11,7 +11,11 @@ import {
   releaseHand,
   walkToStation,
 } from "lib/tasks/operator-motions"
-import { IDENTITY_QUATERNION, PRINTER_BENCH_SPOTS } from "lib/world/bench-spots"
+import {
+  IDENTITY_QUATERNION,
+  INTEGRATED_BENCH_SPOTS,
+  PRINTER_BENCH_SPOTS,
+} from "lib/world/bench-spots"
 import {
   getInsertStackPosition,
   stackInsertAtPackOut,
@@ -20,10 +24,6 @@ import {
 import { Group, Object3D, Vector3 } from "three"
 
 const DOOR_OPEN_CCW_YAW_RADIANS = -1.75
-/** Where finished pairs are stacked in front of the printers before the walk. */
-const CARRY_STACK_SPOT = PRINTER_BENCH_SPOTS.emptyTubs
-  .clone()
-  .add(new Vector3(0.18, 0, 0))
 
 /** Inserts printed and still on a printer's plate. */
 export function getInsertsOnPrinters(ctx: SimContext): TpuInsertState[] {
@@ -32,22 +32,30 @@ export function getInsertsOnPrinters(ctx: SimContext): TpuInsertState[] {
   )
 }
 
-/** A printer's sign on the integrated line: which order's insert it holds. */
+/** A printer's sign on the integrated line: the TPU insert or enclosures it holds. */
 export function getTpuPrinterStatusText(
   printer: BambuPrinter,
   ctx: SimContext,
 ): string | null {
   const integrated = ctx.world.integrated
   if (!integrated) return null
+  if (printer !== integrated.tpuPrinter) {
+    const sets = integrated.enclosuresOnPlates.filter(
+      (item) => item.printer === printer,
+    ).length
+    return sets > 0
+      ? `${printer.model}: ${sets} enclosure ${sets === 1 ? "set" : "sets"} ready`
+      : `${printer.model}: enclosures, idle`
+  }
   const state = integrated.tpuInserts.find((item) => item.printer === printer)
-  if (!state) return `${printer.model}: idle`
+  if (!state) return `${printer.model}: TPU, idle`
   const order = SHIFT_ORDERS[state.orderIndex]
   return state.isPrinted
     ? `${printer.model}: TPU insert for ${order.orderNumber} ready`
     : `${printer.model}: printing the TPU insert for ${order.orderNumber}`
 }
 
-function* swingDoor(params: {
+export function* swingDoor(params: {
   printer: BambuPrinter
   isOpening: boolean
 }): SimTask {
@@ -70,19 +78,16 @@ export function* collectTpuInserts(ctx: SimContext): SimTask {
   if (finished.length === 0) return
   const { world, operator } = ctx
   ctx.progress.isOperatorBusy = true
-  const printerBench = world.tables.printer_bench
+  const tpuBench = world.tables.tpu_bench
   const bundle = new Group()
-  bundle.position.copy(CARRY_STACK_SPOT)
-  printerBench.add(bundle)
+  bundle.position.copy(INTEGRATED_BENCH_SPOTS.tpuCarryStack)
+  tpuBench.add(bundle)
   let stackHeightM = 0
   for (const state of finished) {
     const printer = state.printer
     if (!printer) continue
     const order = SHIFT_ORDERS[state.orderIndex]
-    yield* walkToStation(
-      printer.model === "P2S" ? STATIONS.p2s : STATIONS.h2s,
-      ctx,
-    )
+    yield* walkToStation(STATIONS.p1s, ctx)
     ctx.statusText = `Opening the ${printer.model}: the TPU insert for ${describeOrder(order)}`
     yield* swingDoor({ printer, isOpening: true })
     for (const half of [state.insert.lower, state.insert.upper]) {

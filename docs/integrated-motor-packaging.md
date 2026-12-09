@@ -30,7 +30,7 @@ How the simulation packs and ships the [NEMA17 Motor with Integrated USB Control
 
    The enclosure is 45.30 × 45.32 mm and 12.30 mm behind the motor (shop specifications).
 2. **QC:** spin test through DATA and PWR, as on the kit line.
-3. **TPU inserts:** printed one pair per order. Times are the repo's P1S estimates for both halves on one plate.
+3. **TPU inserts:** printed one pair per order on the P1S, which only prints TPU. The P2S and H2S only print enclosures. Times are the repo's P1S estimates for both halves on one plate.
 
    | Motors | Insert | Time | TPU |
    | --- | --- | ---: | ---: |
@@ -51,6 +51,7 @@ How the simulation packs and ships the [NEMA17 Motor with Integrated USB Control
 
 ## Decisions to confirm
 
+- **Booklet printer.** The page didn't say which printer makes the manuals. The sim puts a colour duplex laser (assumed to be a Brother HL-L3280CDW class printer) on the label bench. Each sheet is trimmed, folded, nested and stapled by hand, about 4 s per booklet.
 - **Lid sticker printer.** The sim prints the colour lid sticker on the Epson and assumes pre-cut sheets of ten. The repo also has cut lines (`lid-square-cut.svg`) if you laser-cut them on the Omni X instead.
 - **Labels on the box.** A 4 × 6 FedEx label covers most of the 7 × 4 in lid, so the 2 × 4 box label goes sideways on a 7 × 3 in side. A 2 × 4 label upright is taller than the 3 in side.
 - **The 4 bolts.** The sim treats them as the bolts that hold each enclosure on the motor, not as loose spare hardware in the box.

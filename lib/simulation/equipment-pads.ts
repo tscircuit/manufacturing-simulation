@@ -1,11 +1,11 @@
-import { getSideJobAt } from "lib/job/side-jobs"
+import { getBookletJob, getLabelJob, getSideJobAt } from "lib/job/side-jobs"
 import { getStationStandPose } from "lib/layout/get-station-stand-pose"
 import { STATIONS, type Station, type TableId } from "lib/layout/station-layout"
 import type { SideJob, SimContext } from "lib/simulation/sim-context"
 
 /** A floor circle in front of the label printer or a 3D printer. Standing on it offers that equipment's job. */
 export interface EquipmentPad {
-  id: "label_printer" | "p2s" | "h2s" | "uv_laser"
+  id: "label_printer" | "p2s" | "h2s" | "uv_laser" | "p1s" | "booklet_printer"
   station: Station
   tableId: TableId
 }
@@ -19,6 +19,12 @@ export const EQUIPMENT_PADS: EquipmentPad[] = [
   { id: "p2s", station: STATIONS.p2s, tableId: "printer_bench" },
   { id: "h2s", station: STATIONS.h2s, tableId: "printer_bench" },
   { id: "uv_laser", station: STATIONS.uvLaser, tableId: "laser_bench" },
+  { id: "p1s", station: STATIONS.p1s, tableId: "tpu_bench" },
+  {
+    id: "booklet_printer",
+    station: STATIONS.bookletPrinter,
+    tableId: "label_bench",
+  },
 ]
 
 /** The pads whose bench is on this line's floor. */
@@ -34,6 +40,8 @@ export function getEquipmentPadAtOperator(
 ): EquipmentPad | null {
   const { x, z } = ctx.operator.position
   for (const pad of getEquipmentPadsOnFloor(ctx)) {
+    // The booklet printer only exists on the integrated line.
+    if (pad.id === "booklet_printer" && !ctx.world.integrated) continue
     const pose = getStationStandPose(pad.station, ctx.tableLayout)
     if (Math.hypot(x - pose.x, z - pose.z) <= EQUIPMENT_PAD_RADIUS_M) return pad
   }
@@ -42,6 +50,8 @@ export function getEquipmentPadAtOperator(
 
 /** What standing on this pad offers right now, if anything. */
 export function getPadJob(pad: EquipmentPad, ctx: SimContext): SideJob | null {
+  if (pad.id === "booklet_printer") return getBookletJob(ctx)
+  if (pad.id === "label_printer") return getLabelJob(ctx)
   return getSideJobAt({ tableId: pad.tableId }, ctx)
 }
 

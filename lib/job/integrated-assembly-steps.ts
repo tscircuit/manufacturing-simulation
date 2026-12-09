@@ -7,6 +7,7 @@ import {
   removeStockScrews,
 } from "lib/job/assembly-bench-steps"
 import { getJigFocusPoint } from "lib/job/bench-frames"
+import { isEnclosureAtAssembly } from "lib/job/enclosure-and-booklet-steps"
 import type { JobStage, JobStep, UnitParams } from "lib/job/job-step"
 import { getUnitInOrder } from "lib/job/shopify-orders"
 import { STATIONS } from "lib/layout/station-layout"
@@ -164,6 +165,10 @@ export const INTEGRATED_ASSEMBLY_STAGE: JobStage = {
       closeUpView: { ...ASSEMBLY_CLOSE_UP, distanceM: 0.65 },
       getFocusPoint: jigFocus,
       run: fitEnclosureTray,
+      getBlocker: ({ unitIndex }, ctx) =>
+        isEnclosureAtAssembly(unitIndex, ctx)
+          ? null
+          : `Unit ${unitIndex + 1}'s enclosure is still on the P2S or H2S. Collect the printed enclosures first.`,
     },
     {
       label: "Controller board into the tray",

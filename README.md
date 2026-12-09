@@ -84,7 +84,12 @@ In Cosmos, pick "manufacturing-simulation-bare-unit" (listed under the main simu
 - **Orders:** a shift of 8 orders (#1041 to #1048) with 1, 2 or 3 motors each, 12 motors in all, in black HT-PLA or gray PPS-CF enclosures.
 - **Assembly:** each motor goes in the jig. The 4 stock screws come out. Then the enclosure tray goes on the back face, the controller board goes in the tray, and the flat-top cover goes on. The 4 long bolts go through the cover, and the motor-to-board cable loop is plugged in.
 - **QC:** a spin test through the enclosure's DATA and PWR ports, as on the kit line.
-- **3D printers:** each order gets its own TPU insert pair (lower and upper cradle) sized for its motor count. The first six orders' inserts are already at pack-out. The P2S and H2S have just finished the last two, and the operator carries them over between benches.
+- **Printers:**
+  - **P1S, on its own bench (TPU only):** each order gets its own TPU insert pair (lower and upper cradle), sized for its motor count. The first seven orders' inserts are already at pack-out. The P1S has just finished the last one.
+  - **P2S and H2S (enclosures only):** they print the enclosure trays and covers. Eight sets are stacked at assembly. The last four sit on the printer plates until someone fetches them.
+  - **Booklet printer, on the label bench:** a colour duplex laser (assumed to be a Brother HL-L3280CDW class printer) prints the 8-page manuals. Four folded booklets are at pack-out. Six more are printed and wait to be trimmed, folded, nested and stapled (about 4 s each), then carried to pack-out.
+
+  "Run the line" fetches whatever is missing before the bench that needs it.
 - **Pack-out, by order:**
   1. The first motor of an order opens a mailer (no pink foam) and seats the lower cradle.
   2. Each motor gets the colour lid sticker on its cover and goes into its cradle, socket down.
@@ -105,10 +110,10 @@ The insert, booklet and label sizes, the insert print times, and what still need
 | G | Toggle game mode |
 | M | Sound on or off |
 | WASD or arrows | Walk (game mode) |
-| E | At a bench, run all of its remaining work without stopping. At the printers, collect finished plates into a tub; at the assembly bench with a tub, refill the spacer basket. While anything runs, E pauses it in place; walk away if you like, and E again walks back and carries on (game mode) |
+| E | At a bench, run all of its remaining work without stopping. At the printers, collect finished plates into a tub; at the assembly bench with a tub, refill the spacer basket. While anything runs, E pauses it in place. Walk away and E at any other bench does that bench's work; E back at the paused bench carries on where you stopped (game mode) |
 | R | Carry what's ready to the next bench now, take an empty rack or tote back, or seal, label and ship the carton (game mode) |
 | F | Pick up or put back the screwdriver (game mode) |
-| C | Go back to the paused work and carry on (game mode) |
+| C | Go back to the paused or set-aside work and carry on (game mode) |
 
 ### On a phone or tablet
 
@@ -131,8 +136,15 @@ The page works on touch screens, best with the phone turned sideways (portrait s
 - **Simulate: Full batch (25) or One at a time.** Full batch runs all 25 bench by bench. In simulation mode, One at a time runs a single motor from start to ship. Switching starts the line over.
 - **Jump to a bench with 25 ready** starts over with the whole batch already done up to that bench. Jumping to Ship-ready puts 25 packed mailers in the tote. Press E in game mode or run the batch from there.
 - **3D prints are ready** finishes both running prints now, so their plates can be collected.
-- **Printers and labels during a run:** pause with E and walk to one of the blue floor circles in front of the label printer, the P2S or the H2S. When you walk away, the operator first sets down whatever was in hand (the screwdriver, a screw) on the bench, so nothing floats. On a circle, E does the job now: it takes the printed label sheets to the pack-out stack, or collects the finished plates and refills the assembly spacer basket. The assembly stays paused meanwhile. Press C, or E off the circles, to walk back, pick the work back up and carry on from exactly where you stopped. In simulation mode, the Collect buttons fit the job in after the current unit without stopping the batch.
-- **Labels printed** fills the Epson's tray; **Collect labels to pack-out** (or E at the label bench) carries them over.
+- **Watch or Play.** In **Watch** (simulation) the operator works on their own; the **Send the operator to** buttons tell them what to do. In **Play** (game) you are the operator. Each mode's one-line help sits under the switch.
+- **Leaving work and coming back.** Pause with E and walk away. The operator first sets down whatever was in hand (the screwdriver, a screw, a carried rack or tote) where it is, so nothing floats. The paused work then waits at its bench, as it is, while you do anything else:
+  - E at any other bench does that bench's work.
+  - E on a blue printer circle does that printer's job.
+  - Any button under **Send the operator to** runs now.
+
+  E back at the paused bench, C, or **Carry on** in the panel's **Waiting where you left it** list walks back, picks the parts up and carries on from exactly where you stopped. You never need Reset to switch jobs.
+- **Job buttons run now.** In Watch mode, a job button sets the current work aside, does the job, and goes straight back to it. A button with nothing to do is greyed out, and its tooltip says why. **Run the line** first goes back to everything set aside, then runs the rest of the line.
+- **Labels printed** fills the Epson's tray; **Take printed labels to pack-out** (or E at the label bench) carries them over.
 - **Engraving done** finishes the UV laser's run; **Engrave boxes, take them to pack-out** (or E at the laser bench or its circle) unloads it, starts the next run and carries the engraved boxes over. Pack-out stops with a message if the next unit's box hasn't been engraved yet.
 - The timing panel shows how many units are at each stage, how many labels are at pack-out, and the spacer and printer status.
 

@@ -1,10 +1,13 @@
 import type { ProductLine } from "lib/job/job-plan"
 import { SHIFT_MOTOR_COUNT, SHIFT_ORDERS } from "lib/job/shopify-orders"
 import {
+  BARE_UNIT_TABLE_LAYOUT,
   BATCH_SIZE,
-  TABLE_PLACEMENTS,
+  INTEGRATED_TABLE_LAYOUT,
+  KIT_TABLE_LAYOUT,
   WORK_TABLE,
 } from "lib/layout/station-layout"
+import type { JobButton } from "lib/simulation/job-buttons"
 import { LINE_STARTS, type LineStartId } from "lib/simulation/line-setup"
 import type { ScenarioId } from "lib/simulation/scenarios"
 import type { SimulationMode } from "lib/simulation/sim-context"
@@ -23,6 +26,12 @@ const INTEGRATED_START_LABELS: Record<LineStartId, string> = {
   pack_out: "Pack-out: tested, inserts ready",
   ship_ready: "Ship-ready: orders boxed, in the tote",
 }
+const MODE_HELP: Record<SimulationMode, string> = {
+  simulation:
+    "Watch: the operator works on their own. Send them to a job below and watch it play out.",
+  game: "Play: you are the operator. Walk with WASD or the arrows, E works the bench you stand at, R carries what's ready to the next bench, C goes back to work you left.",
+}
+
 const SPEED_OPTIONS = [0.5, 1, 2, 4, 8, 16]
 const LINE_START_IDS: LineStartId[] = [
   "assembly",
@@ -35,6 +44,11 @@ export function ControlPanel(props: {
   detailsRef: Ref<HTMLDetailsElement>
   mode: SimulationMode
   productLine: ProductLine
+  jobButtons: JobButton[]
+  /** Work paused or set aside, newest last. */
+  heldWork: string[]
+  isWorking: boolean
+  onCarryOn: () => void
   jobUnitCount: number
   onJobUnitCountChange: (unitCount: number) => void
   isPaused: boolean
@@ -76,17 +90,18 @@ export function ControlPanel(props: {
                 aria-pressed={props.mode === "simulation"}
                 onClick={() => props.onModeChange("simulation")}
               >
-                Simulation
+                Watch
               </button>
               <button
                 type="button"
                 aria-pressed={props.mode === "game"}
                 onClick={() => props.onModeChange("game")}
               >
-                Game
+                Play
               </button>
             </div>
           </div>
+          <p className="muted help">{MODE_HELP[props.mode]}</p>
           {props.productLine === "integrated" ? (
             <div className="grp stack">
               <span className="eyebrow">Shopify queue</span>
@@ -121,40 +136,42 @@ export function ControlPanel(props: {
             </div>
           )}
           <div className="grp stack">
-            <span className="eyebrow">Scenario</span>
-            <button
-              type="button"
-              onClick={() => props.onScenarioStart("run_batch")}
-            >
-              {props.productLine === "integrated"
-                ? `Run the ${SHIFT_ORDERS.length} orders, start to FedEx`
-                : props.jobUnitCount === 1
-                  ? "Run one motor, start to ship"
-                  : `Run a batch of ${props.jobUnitCount}, start to ship`}
-            </button>
-            <button
-              type="button"
-              onClick={() => props.onScenarioStart("refill_spacers")}
-            >
-              {props.productLine === "integrated"
-                ? "Collect TPU inserts to pack-out"
-                : "Collect prints, refill spacers"}
-            </button>
-            <button
-              type="button"
-              onClick={() => props.onScenarioStart("collect_labels")}
-            >
-              Collect labels to pack-out
-            </button>
-            {props.productLine === "kit" && (
+            <span className="eyebrow">Send the operator to</span>
+            {props.jobButtons.map((job) => (
+              <button
+                key={job.scenarioId}
+                type="button"
+                disabled={job.blockedReason !== null}
+                title={job.blockedReason ?? undefined}
+                onClick={() => props.onScenarioStart(job.scenarioId)}
+              >
+                {job.label}
+              </button>
+            ))}
+            <span className="muted help">
+              {props.mode === "game"
+                ? "Sends the operator to do it for you and switches to Watch."
+                : "Runs now. What they were doing waits at its bench, and they go back to it after."}
+            </span>
+          </div>
+          {props.heldWork.length > 0 && (
+            <div className="grp stack">
+              <span className="eyebrow">Waiting where you left it</span>
+              {props.heldWork.map((label, index) => (
+                // Labels can repeat; the position in the list is the identity.
+                // biome-ignore lint/suspicious/noArrayIndexKey: ordered list
+                <span key={index}>{label}</span>
+              ))}
               <button
                 type="button"
-                onClick={() => props.onScenarioStart("engrave_boxes")}
+                disabled={props.isWorking}
+                onClick={props.onCarryOn}
               >
-                Engrave boxes, take them to pack-out
+                Carry on with the{" "}
+                {props.heldWork.length > 1 ? "latest" : "work"}
               </button>
-            )}
-          </div>
+            </div>
+          )}
           <div className="grp stack">
             <span className="eyebrow">
               Jump to a bench with {props.jobUnitCount} ready
@@ -239,9 +256,15 @@ export function ControlPanel(props: {
             <dd>18′3½″ × 47′5¼″</dd>
             <dt>Tables</dt>
             <dd>
-              {props.productLine === "kit"
-                ? Object.keys(TABLE_PLACEMENTS).length
-                : Object.keys(TABLE_PLACEMENTS).length - 1}{" "}
+              {
+                Object.values(
+                  props.productLine === "bagged"
+                    ? BARE_UNIT_TABLE_LAYOUT
+                    : props.productLine === "integrated"
+                      ? INTEGRATED_TABLE_LAYOUT
+                      : KIT_TABLE_LAYOUT,
+                ).filter(Boolean).length
+              }{" "}
               × 6′ standing desks, {tableHeightInches}″ high
             </dd>
           </dl>

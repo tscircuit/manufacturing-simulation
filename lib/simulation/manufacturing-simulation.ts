@@ -4,7 +4,7 @@ import { printLabelSheet, printLabelsNow } from "lib/job/label-collection"
 import { advanceUvLaser, finishEngravingNow } from "lib/job/laser-steps"
 import { advancePrinters, finishPrintsNow } from "lib/job/printer-steps"
 import { SHIFT_MOTOR_COUNT, SHIFT_ORDERS } from "lib/job/shopify-orders"
-import { getSideJobAt, runPendingSideJob } from "lib/job/side-jobs"
+import { runPendingSideJob } from "lib/job/side-jobs"
 import {
   BARE_UNIT_TABLE_LAYOUT,
   BATCH_SIZE,
@@ -12,6 +12,8 @@ import {
   INTEGRATED_TABLE_LAYOUT,
   KIT_TABLE_LAYOUT,
   OPERATOR_START,
+  TABLE_PLACEMENTS,
+  type TableId,
 } from "lib/layout/station-layout"
 import { populatePlate } from "lib/models/bambu-printer"
 import { updateFlexCable } from "lib/models/flex-cable"
@@ -26,6 +28,7 @@ import { updateOperatorPose } from "lib/operator/update-operator-pose"
 import {
   applyWalkInput,
   type GameActions,
+  getBenchAtOperator,
   getGameActions,
   type WalkInput,
 } from "lib/simulation/game-actions"
@@ -36,10 +39,10 @@ import {
   unparkWork,
 } from "lib/simulation/pause-parking"
 import {
-  collectLabelsScenario,
-  engraveBoxesScenario,
-  refillSpacersScenario,
+  createScenarioTask,
+  getScenarioBlocker,
   runBatchScenario,
+  SCENARIO_LABELS,
   type ScenarioId,
 } from "lib/simulation/scenarios"
 import type {
@@ -79,6 +82,8 @@ interface PausePose {
   hands: PausedHand[]
   hasWalkedAway: boolean
   parked: ParkedObject[]
+  /** The bench the work was paused at, so E there picks it back up. */
+  tableId: TableId | null
   /** Job state the paused task expects back after any equipment job done in between. */
   progress: {
     isOperatorBusy: boolean
@@ -86,6 +91,16 @@ interface PausePose {
     cameraHint: SimContext["cameraHint"]
     statusText: string
   }
+}
+
+/** Work set aside, its parts set down where they were, until the operator comes back to it. */
+export interface HeldWork {
+  task: SimTask
+  pausePose: PausePose
+  /** What was going on, e.g. "Assembly bench: driving long screw 2". */
+  label: string
+  /** What the work is, e.g. "Running the line", to name it again once resumed. */
+  what: string | null
 }
 
 function restoreHands(pausePose: PausePose): void {
@@ -159,6 +174,12 @@ export class ManufacturingSimulation {
   /** How many units the next job runs: a full batch or 1 motor start to ship. */
   private unitCount: number = BATCH_SIZE
   private pausePose: PausePose | null = null
+  /** Work put aside to do something else, newest last. */
+  private heldWork: HeldWork[] = []
+  /** The scenario button the running task came from, if any. */
+  private activeScenarioId: ScenarioId | null = null
+  /** What the running task is, e.g. "Running the line". */
+  private activeLabel: string | null = null
   private walkInput: WalkInput = {
     forward: 0,
     right: 0,
@@ -216,6 +237,31 @@ export class ManufacturingSimulation {
     return this.activeTask !== null && this.pausePose !== null
   }
 
+  /** Work set aside or paused, newest last; each waits at its bench. */
+  get heldWorkLabels(): string[] {
+    const labels = this.heldWork.map((held) => held.label)
+    const { pausePose } = this
+    if (pausePose) {
+      const doing = pausePose.progress.statusText
+      labels.push(
+        pausePose.tableId
+          ? `${TABLE_PLACEMENTS[pausePose.tableId].label}: ${doing || this.activeLabel || "paused"}`
+          : (this.activeLabel ?? (doing || "Paused")),
+      )
+    }
+    return labels
+  }
+
+  /** The "Carry on" button: unpause, or go back to the work set aside most recently. */
+  carryOn(): boolean {
+    if (this.sideTask) return false
+    if (this.pausePose) {
+      this.setTaskPaused(false)
+      return true
+    }
+    return this.resumeHeldWork()
+  }
+
   /**
    * Put every part back in its starting place and the operator at the door.
    * Anything mid-move or in a hand belongs to the old world and goes with it.
@@ -224,6 +270,8 @@ export class ManufacturingSimulation {
     this.activeTask = null
     this.sideTask = null
     this.pausePose = null
+    this.heldWork = []
+    this.activeScenarioId = null
     const { ctx } = this
     ctx.scene.remove(ctx.world.root)
     ctx.world = createWorld({ productLine: this.productLine })
@@ -244,61 +292,120 @@ export class ManufacturingSimulation {
     for (const cable of ctx.world.cables) updateFlexCable(cable)
   }
 
-  startTask(task: SimTask): void {
+  startTask(task: SimTask, label: string | null = null): void {
     this.activeTask = task
+    this.activeLabel = label
+    this.activeScenarioId = null
     this.pausePose = null
     // Run up to the first yield so the task sets its status immediately.
     if (task.next().done) this.activeTask = null
   }
 
+  /**
+   * A scenario button runs now. Whatever the operator was doing is set aside
+   * exactly as it is (parts set down at its bench) and picked back up after.
+   * "Run the line" first goes back to everything set aside, then carries on.
+   */
   startScenario(scenarioId: ScenarioId): void {
-    const { progress } = this.ctx
-    if (
-      this.activeTask &&
-      progress.isJobActive &&
-      (scenarioId === "refill_spacers" ||
-        scenarioId === "collect_labels" ||
-        scenarioId === "engrave_boxes")
-    ) {
-      // A batch is running: fit the job in after the current unit instead of stopping the batch.
-      const sideJob = getSideJobAt(
-        {
-          tableId:
-            scenarioId === "refill_spacers"
-              ? "printer_bench"
-              : scenarioId === "collect_labels"
-                ? "label_bench"
-                : "laser_bench",
-        },
-        this.ctx,
+    const { ctx } = this
+    if (scenarioId === "run_batch") {
+      if (this.activeScenarioId === "run_batch" && !this.pausePose) return
+      this.holdActiveTask()
+      // Carry on from wherever the line is; start over once everything has shipped.
+      if (
+        this.heldWork.length === 0 &&
+        (ctx.progress.isJobComplete || ctx.progress.isHoldingLooseScrewdriver)
       )
-      if (sideJob) this.requestSideJob(sideJob)
-      else
-        this.ctx.statusText =
-          scenarioId === "refill_spacers"
-            ? "No printer has a finished plate yet. Use “3D prints are ready” to finish them."
-            : scenarioId === "collect_labels"
-              ? "The label printer hasn't printed any sheets yet. Use “Labels printed” to fill its tray."
-              : "Nothing to do at the UV laser yet. Use “Engraving done” to finish its run."
+        this.reset()
+      const held = this.heldWork.reverse()
+      this.heldWork = []
+      ctx.statusText = SCENARIO_LABELS.run_batch
+      this.startTask(
+        runBatchScenario(
+          { before: held.map((work) => resumeWhereLeftOff(work, ctx)) },
+          ctx,
+        ),
+        SCENARIO_LABELS.run_batch,
+      )
+      this.activeScenarioId = "run_batch"
       return
     }
-    if (progress.isOperatorBusy) return
-    if (scenarioId === "refill_spacers") {
-      this.startTask(refillSpacersScenario(this.ctx))
+    const blocker = getScenarioBlocker({ scenarioId }, ctx)
+    if (blocker) {
+      // Nothing to do there yet: leave the current work alone.
+      ctx.statusText = blocker
       return
     }
-    if (scenarioId === "collect_labels") {
-      this.startTask(collectLabelsScenario(this.ctx))
-      return
+    if (this.activeScenarioId === scenarioId && !this.pausePose) return
+    this.holdActiveTask()
+    ctx.statusText = SCENARIO_LABELS[scenarioId]
+    this.startTask(
+      createScenarioTask({ scenarioId }, ctx),
+      SCENARIO_LABELS[scenarioId],
+    )
+    this.activeScenarioId = this.activeTask ? scenarioId : null
+  }
+
+  /**
+   * Set the running (or paused) task aside: set down what's in hand at its
+   * bench, free the operator, and remember it to carry on later.
+   */
+  private holdActiveTask(): void {
+    if (this.sideTask && this.pausePose && this.activeTask) {
+      // An errand done during a pause: keep the paused work, then hold the errand too.
+      this.pushHeldWork({ task: this.activeTask, pausePose: this.pausePose })
+      this.activeTask = this.sideTask
+      this.sideTask = null
+      this.pausePose = null
     }
-    if (scenarioId === "engrave_boxes") {
-      this.startTask(engraveBoxesScenario(this.ctx))
-      return
-    }
-    // Carry on from wherever the line is; start over once the carton has shipped.
-    if (progress.isJobComplete || progress.isHoldingLooseScrewdriver)
-      this.reset()
-    this.startTask(runBatchScenario(this.ctx))
+    const task = this.activeTask
+    if (!task) return
+    this.setTaskPaused(true)
+    const { pausePose } = this
+    if (!pausePose) return
+    this.pushHeldWork({ task, pausePose })
+    this.activeTask = null
+    this.activeScenarioId = null
+    this.pausePose = null
+    const { ctx } = this
+    ctx.progress.isOperatorBusy = false
+    ctx.progress.activeRowIndex = null
+    ctx.cameraHint = null
+    ctx.operator.walkSpeedMps = 0
+  }
+
+  private pushHeldWork(params: { task: SimTask; pausePose: PausePose }): void {
+    const { task, pausePose } = params
+    this.walkAwayFromPausedWork(pausePose)
+    const what = this.activeLabel
+    const doing = pausePose.progress.statusText
+    // At a bench, say what was half-done there; walking between benches, say what the work was.
+    const label = pausePose.tableId
+      ? `${TABLE_PLACEMENTS[pausePose.tableId].label}: ${doing || what || "paused"}`
+      : (what ?? (doing || "Work in progress"))
+    this.heldWork.push({ task, pausePose, label, what })
+    this.activeLabel = null
+  }
+
+  /**
+   * Go back to work set aside: the newest, or the one at `tableId`.
+   * Anything running is set aside first. Returns false if nothing was held there.
+   */
+  resumeHeldWork(params: { tableId?: TableId | null } = {}): boolean {
+    const index =
+      params.tableId === undefined
+        ? this.heldWork.length - 1
+        : this.heldWork.findIndex(
+            (held) => held.pausePose.tableId === params.tableId,
+          )
+    if (index < 0) return false
+    const [held] = this.heldWork.splice(index, 1)
+    this.holdActiveTask()
+    this.activeTask = resumeWhereLeftOff(held, this.ctx)
+    this.activeLabel = held.what
+    this.pausePose = null
+    if (this.activeTask.next().done) this.activeTask = null
+    return true
   }
 
   /** Start over with the whole batch ready for one bench, and the operator standing at it. */
@@ -348,21 +455,23 @@ export class ManufacturingSimulation {
     finishEngravingNow(this.ctx)
   }
 
-  /** Fit printer or label work in after the current unit of the running task. */
-  private requestSideJob(sideJob: SideJob): void {
-    this.ctx.progress.pendingSideJob = sideJob
-    this.ctx.statusText = `After this unit: ${sideJob.label}`
-  }
-
-  /** Switching to game mode stops any scenario that isn't mid-step. */
+  /**
+   * Taking over in game mode pauses whatever the operator was mid-way
+   * through, right where it is: walk off to do something else, and E or C
+   * there picks it up. Between units the run just stops.
+   */
   setMode(mode: SimulationMode): void {
     const { ctx } = this
     ctx.mode = mode
     if (mode === "game") {
-      if (this.activeTask && !ctx.progress.isOperatorBusy) {
-        this.activeTask = null
-        this.pausePose = null
-        ctx.operator.walkSpeedMps = 0
+      if (this.activeTask && !this.sideTask && !this.pausePose) {
+        if (ctx.progress.isOperatorBusy) this.setTaskPaused(true)
+        else {
+          // Between units nothing is half-done: just hand over.
+          this.activeTask = null
+          this.activeScenarioId = null
+          ctx.operator.walkSpeedMps = 0
+        }
       }
       if (!this.activeTask) ctx.statusText = "You have control"
       return
@@ -390,6 +499,7 @@ export class ManufacturingSimulation {
         })),
         hasWalkedAway: false,
         parked: [],
+        tableId: getBenchAtOperator(this.ctx),
         progress: {
           isOperatorBusy: this.ctx.progress.isOperatorBusy,
           activeRowIndex: this.ctx.progress.activeRowIndex,
@@ -417,39 +527,68 @@ export class ManufacturingSimulation {
         isTaskRunning: this.isTaskRunning,
         isTaskPaused: this.isTaskPaused,
         isSideTaskRunning: this.isSideTaskRunning,
+        hasWalkedAway: this.pausePose?.hasWalkedAway ?? false,
+        heldTableIds: [
+          ...this.heldWork.map((held) => held.pausePose.tableId),
+          ...(this.pausePose ? [this.pausePose.tableId] : []),
+        ],
       },
       this.ctx,
     )
   }
 
-  /** E ("bench") runs the bench or pauses/resumes; R ("carry") moves what's ready on; F handles the screwdriver. */
+  /**
+   * E ("bench") runs the bench, pauses/resumes, or picks up work set aside
+   * there; R ("carry") moves what's ready on; F handles the screwdriver;
+   * C goes back to the work set aside most recently.
+   */
   runGameAction(actionKind: GameActionKind): boolean {
-    if (this.activeTask && this.ctx.mode === "game") {
-      if (this.sideTask) return false
-      if (actionKind === "resume") {
-        if (!this.isTaskPaused) return false
+    if (this.ctx.mode !== "game" || this.sideTask) return false
+    const actions = this.getGameActions()
+    const pausePose = this.pausePose
+    if (this.activeTask && (!pausePose || !pausePose.hasWalkedAway)) {
+      // Still at the work: E pauses or carries on in place, C carries on.
+      if (actionKind === "resume" && !pausePose) return false
+      if (actionKind !== "bench" && actionKind !== "resume") return false
+      this.setTaskPaused(!pausePose)
+      return true
+    }
+    if (actionKind === "resume") {
+      if (pausePose) {
         this.setTaskPaused(false)
         return true
       }
-      if (actionKind !== "bench") return false
-      const { sideJobAction } = this.getGameActions()
-      if (sideJobAction) {
-        this.startSideTask(sideJobAction)
+      return this.resumeHeldWork()
+    }
+    if (actionKind === "bench" && actions.resumeHereLabel) {
+      const tableId = getBenchAtOperator(this.ctx)
+      if (pausePose && pausePose.tableId === tableId) {
+        this.setTaskPaused(false)
         return true
       }
-      this.setTaskPaused(!this.isTaskPaused)
+      return this.resumeHeldWork({ tableId })
+    }
+    if (actionKind === "bench" && actions.sideJobAction) {
+      this.startSideTask(actions.sideJobAction)
       return true
     }
-    if (actionKind === "resume") return false
-    const actions = this.getGameActions()
     const action =
       actionKind === "bench"
         ? actions.benchAction
         : actionKind === "carry"
           ? actions.carryAction
           : actions.screwdriverAction
-    if (!action) return false
-    this.startTask(action.createTask())
+    if (!action) {
+      // Off the benches, E carries on with the paused work just like C.
+      if (actionKind === "bench" && pausePose) {
+        this.setTaskPaused(false)
+        return true
+      }
+      return false
+    }
+    // Walked away from paused work to another bench: set it aside and do this.
+    this.holdActiveTask()
+    this.startTask(action.createTask(), action.label)
     return true
   }
 
@@ -464,8 +603,15 @@ export class ManufacturingSimulation {
     if (this.activeTask) {
       if (this.activeTask.next(dtSeconds).done) {
         this.activeTask = null
+        this.activeScenarioId = null
         // A side job asked for during a task that had no unit boundary left runs now.
         if (ctx.progress.pendingSideJob) this.startTask(runPendingSideJob(ctx))
+        else if (this.heldWork.length > 0) {
+          // Watching: go straight back to what was set aside. Playing: say where it waits.
+          if (ctx.mode === "simulation") this.resumeHeldWork()
+          else
+            ctx.statusText = `${ctx.statusText}. Press C to go back to ${this.heldWork[this.heldWork.length - 1].label.split(":")[0].toLowerCase()}.`
+        }
       }
     } else if (ctx.mode === "game") {
       applyWalkInput({ walkInput: this.walkInput, dtSeconds }, ctx)
