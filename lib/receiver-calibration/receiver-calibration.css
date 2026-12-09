@@ -516,3 +516,10 @@
     grid-row: 1;
   }
 }
+
+.rc-office-link {
+  padding: 7px 10px;
+  align-self: center;
+  color: inherit;
+  font-size: 13px;
+}

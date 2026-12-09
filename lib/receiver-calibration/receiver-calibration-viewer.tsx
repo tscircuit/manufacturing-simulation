@@ -1,3 +1,4 @@
+import { emissionsPageLink } from "lib/office-emissions/page-link"
 import { useEffect, useRef, useState } from "react"
 import { createCalibrationBench } from "./bench"
 import {
@@ -200,6 +201,14 @@ export function ReceiverCalibrationViewer() {
           <button aria-pressed={tab === "equipment"} onClick={openEquipment}>
             Equipment list
           </button>
+          <a
+            className="rc-office-link"
+            href={emissionsPageLink("office-emissions")}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Office radiated emissions ↗
+          </a>
         </nav>
         {tab === "procedure" ? (
           <div className="rc-layout">

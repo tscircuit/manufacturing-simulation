@@ -48,7 +48,7 @@ function connector(
 ) {
   return rod(section, metal, [from, 0, 0], [to, 0, 0], radius, sides)
 }
-function createPlug(type: "N" | "SMA") {
+export function createPlug(type: "N" | "SMA") {
   const plug = new Group()
   plug.name = type + "-male cable plug"
   if (type === "N") {
@@ -124,7 +124,7 @@ export function createLogPeriodicAntenna() {
   return { group, feed }
 }
 
-function screenDisplay() {
+function screenDisplay(heading: string) {
   const canvas = document.createElement("canvas")
   canvas.width = 640
   canvas.height = 340
@@ -144,7 +144,7 @@ function screenDisplay() {
     ctx.fillRect(0, 0, 640, 340)
     ctx.fillStyle = "#9fd6bf"
     ctx.font = "600 35px sans-serif"
-    ctx.fillText("ULTRA MODE", 23, 54)
+    ctx.fillText(heading, 23, 54)
     ctx.fillStyle = "#e1eddf"
     ctx.font = "bold 48px sans-serif"
     ctx.fillText(mode, 23, 149)
@@ -164,7 +164,7 @@ function screenDisplay() {
   return { display, update }
 }
 
-export function createSurveyReceiver() {
+export function createSurveyReceiver(heading = "ULTRA MODE") {
   const group = new Group()
   const body = new Group()
   body.rotation.x = -0.48
@@ -173,7 +173,7 @@ export function createSurveyReceiver() {
   box(body, housing, [0.124, 0.081, 0.025], [0, 0, 0])
   box(body, rubber, [0.126, 0.008, 0.027], [0, -0.036, 0])
   box(body, rubber, [0.126, 0.008, 0.027], [0, 0.036, 0])
-  const screen = screenDisplay()
+  const screen = screenDisplay(heading)
   screen.display.position.set(0.008, 0.004, 0.0132)
   body.add(screen.display)
   sign(body, "tinySA ULTRA+", 0.064, 0.008, [0.024, -0.027, 0.0135], {

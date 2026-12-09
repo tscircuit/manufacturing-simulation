@@ -38,7 +38,7 @@ const metal = STEEL_MATERIAL
 
 // Capture the plug and wire positions in the table's local frame before the
 // whole table is folded or moved. The existing factory plug models define the mouths.
-function benchLead(
+export function benchLead(
   table: Group,
   source: Object3D,
   destination: Object3D,
@@ -157,19 +157,7 @@ export function createSurveyCart() {
   return { group, wheels }
 }
 
-// The motor origin projects onto the centre of the wooden table.
-export function createMotorTable() {
-  const group = new Group()
-  const top = new Group()
-  group.add(top)
-  const surface = box(top, birch, [0.78, 0.024, 0.49], [0, -0.012, 0])
-  const legs = new Group()
-  for (const x of [-0.235, 0.235]) {
-    for (const z of [-0.15, 0.15])
-      rod(legs, birch, [x, -0.02, z], [x * 1.32, -0.79, z * 1.35], 0.015)
-    rod(legs, birch, [x * 1.24, -0.56, -0.185], [x * 1.24, -0.56, 0.185], 0.01)
-  }
-  top.add(legs, createQcCradle())
+export function createMountedMotor() {
   const motor = createNema17Motor()
   const board = createControllerPcb()
   const spacer = createBackfaceSpacer()
@@ -183,6 +171,23 @@ export function createMotorTable() {
     long.position.y = board.group.position.y + 0.0016
     motor.group.add(long)
   }
+  return { motor, board }
+}
+
+// The motor origin projects onto the centre of the wooden table.
+export function createMotorTable({ keepLeadsConnectedWhenOff = false } = {}) {
+  const group = new Group()
+  const top = new Group()
+  group.add(top)
+  const surface = box(top, birch, [0.78, 0.024, 0.49], [0, -0.012, 0])
+  const legs = new Group()
+  for (const x of [-0.235, 0.235]) {
+    for (const z of [-0.15, 0.15])
+      rod(legs, birch, [x, -0.02, z], [x * 1.32, -0.79, z * 1.35], 0.015)
+    rod(legs, birch, [x * 1.24, -0.56, -0.185], [x * 1.24, -0.56, 0.185], 0.01)
+  }
+  top.add(legs, createQcCradle())
+  const { motor, board } = createMountedMotor()
   motor.group.rotation.x = -Math.PI / 2
   motor.group.position.set(0, QC_CRADLE.motorAxisHeightM, 0.016)
   box(motor.rotor, orange, [0.024, 0.0025, 0.003], [0.01, -0.018, 0])
@@ -198,7 +203,11 @@ export function createMotorTable() {
     0.027,
     [0, 0.154, 0.0014],
   )
-  const modes = ["USB disconnected", "Holding", "Stepping"].map((label) =>
+  const modes = [
+    keepLeadsConnectedWhenOff ? "Controller off" : "USB disconnected",
+    "Holding",
+    "Stepping",
+  ].map((label) =>
     sign(lid, label, 0.225, 0.042, [0, 0.097, 0.0014], {
       color: "#e0d7ad",
     }),
@@ -274,12 +283,34 @@ export function createMotorTable() {
       laptopTitle.visible = open > 0.95
       for (const [i, label] of modes.entries())
         label.visible = open > 0.95 && i === (!on ? 0 : spinning ? 2 : 1)
-      plugged.visible = open > 0.75 && on
-      unplugged.visible = open > 0.75 && !on
+      plugged.visible = open > 0.75 && (on || keepLeadsConnectedWhenOff)
+      unplugged.visible = open > 0.75 && !on && !keepLeadsConnectedWhenOff
       stowed.visible = open <= 0.75
       laptop.display.material.color.setHex(on ? 0x276b70 : 0x203337)
     },
   }
+}
+
+export function createBiconicalAntenna() {
+  const antenna = new Group()
+  for (const side of [-1, 1]) {
+    const rimPoints: Vec3Tuple[] = []
+    for (let i = 0; i < 8; i++) {
+      const phi = (Math.PI * i) / 4
+      const end: Vec3Tuple = [
+        0.08 * Math.cos(phi),
+        0.08 * Math.sin(phi),
+        side * 0.205,
+      ]
+      rod(antenna, metal, [0, 0, side * 0.014], end, 0.003)
+      rimPoints.push(end)
+    }
+    for (let j = 0; j < 8; j++)
+      rod(antenna, metal, rimPoints[j], rimPoints[(j + 1) % 8], 0.0023)
+  }
+  rod(antenna, BLACK_PLASTIC_MATERIAL, [0, 0, -0.035], [0, 0, 0.035], 0.017)
+  const feed = createAntennaFeed(antenna)
+  return { antenna, feed }
 }
 
 export function createSurveyAntenna() {
@@ -305,24 +336,7 @@ export function createSurveyAntenna() {
   const head = new Group()
   head.position.y = 1.18
   mast.add(head)
-  const antenna = new Group()
-  for (const side of [-1, 1]) {
-    const rimPoints: Vec3Tuple[] = []
-    for (let i = 0; i < 8; i++) {
-      const phi = (Math.PI * i) / 4
-      const end: Vec3Tuple = [
-        0.08 * Math.cos(phi),
-        0.08 * Math.sin(phi),
-        side * 0.205,
-      ]
-      rod(antenna, metal, [0, 0, side * 0.014], end, 0.003)
-      rimPoints.push(end)
-    }
-    for (let j = 0; j < 8; j++)
-      rod(antenna, metal, rimPoints[j], rimPoints[(j + 1) % 8], 0.0023)
-  }
-  rod(antenna, BLACK_PLASTIC_MATERIAL, [0, 0, -0.035], [0, 0, 0.035], 0.017)
-  const lowerFeed = createAntennaFeed(antenna)
+  const { antenna, feed: lowerFeed } = createBiconicalAntenna()
   const upper = createLogPeriodicAntenna()
   const feed = new Object3D()
   head.add(antenna, upper.group, feed)
