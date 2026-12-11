@@ -97,6 +97,8 @@ In Cosmos, pick "manufacturing-simulation-bare-unit" (listed under the main simu
   4. The 2 × 4" box label goes sideways on the front, and the box goes into the tote.
 - **Ship-ready:** each box gets its own 4 × 6" FedEx label from Shopify, printed on the MUNBYN and laid across the lid. It then goes into the FedEx pickup tote, which is carried to the door.
 
+In Cosmos, pick "manufacturing-simulation-integrated-motor", its own entry next to the other two lines. In the vite dev server, add `?line=integrated`.
+
 The insert, booklet and label sizes, the insert print times, and what still needs confirming are in [docs/integrated-motor-packaging.md](docs/integrated-motor-packaging.md).
 
 ## Controls
