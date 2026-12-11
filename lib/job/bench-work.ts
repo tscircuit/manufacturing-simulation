@@ -23,9 +23,11 @@ export function formatUnitCount(count: number): string {
 }
 
 export function formatSeconds(seconds: number): string {
-  if (seconds < 60) return `${seconds.toFixed(1)} s`
-  const minutes = Math.floor(seconds / 60)
-  const remainder = seconds % 60
+  // Round to tenths first so 59.97 s shows as 1:00.0, not 60.0 s or 1:60.0.
+  const tenths = Math.round(seconds * 10)
+  if (tenths < 600) return `${(tenths / 10).toFixed(1)} s`
+  const minutes = Math.floor(tenths / 600)
+  const remainder = (tenths % 600) / 10
   return `${minutes}:${remainder < 10 ? "0" : ""}${remainder.toFixed(1)}`
 }
 
