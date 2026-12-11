@@ -1,4 +1,9 @@
-import { runFullBatch } from "lib/job/bench-work"
+import {
+  getFollowUp,
+  getNextUnitWork,
+  runBench,
+  runFullBatch,
+} from "lib/job/bench-work"
 import {
   collectBooklets,
   collectEnclosures,
@@ -6,7 +11,11 @@ import {
   countEnclosuresOnPlates,
 } from "lib/job/enclosure-and-booklet-steps"
 import { collectPrintedLabels } from "lib/job/label-collection"
-import { hasLaserWork, runLaserJob } from "lib/job/laser-steps"
+import {
+  ensureBoxesAtPackOut,
+  hasLaserWork,
+  runLaserJob,
+} from "lib/job/laser-steps"
 import {
   collectFinishedPlates,
   getFinishedPrinters,
@@ -14,12 +23,39 @@ import {
 } from "lib/job/printer-steps"
 import {
   collectTpuInserts,
+  ensureInsertsAtPackOut,
   getInsertsOnPrinters,
 } from "lib/job/tpu-insert-steps"
+import type { TableId } from "lib/layout/station-layout"
+import type { LineStartId } from "lib/simulation/line-setup"
 import type { SimContext } from "lib/simulation/sim-context"
 import type { SimTask } from "lib/tasks/coroutines"
 
+/** One bench's work, start to finish, for the batch. */
+export type BenchScenarioId =
+  | "bench_assembly"
+  | "bench_qc"
+  | "bench_pack_out"
+  | "bench_ship_ready"
+
+export const BENCH_SCENARIOS: Record<
+  BenchScenarioId,
+  { tableId: TableId; startId: LineStartId }
+> = {
+  bench_assembly: { tableId: "assembly_bench", startId: "assembly" },
+  bench_qc: { tableId: "qc_bench", startId: "qc" },
+  bench_pack_out: { tableId: "pack_out_bench", startId: "pack_out" },
+  bench_ship_ready: { tableId: "ship_ready_bench", startId: "ship_ready" },
+}
+
+export function isBenchScenario(
+  scenarioId: ScenarioId,
+): scenarioId is BenchScenarioId {
+  return scenarioId in BENCH_SCENARIOS
+}
+
 export type ScenarioId =
+  | BenchScenarioId
   | "run_batch"
   | "refill_spacers"
   | "collect_labels"
@@ -43,6 +79,10 @@ export function* runBatchScenario(
 /** What the operator is doing for each button, for status and the set-aside list. */
 export const SCENARIO_LABELS: Record<ScenarioId, string> = {
   run_batch: "Running the line",
+  bench_assembly: "Working the assembly bench",
+  bench_qc: "Working the QC bench",
+  bench_pack_out: "Working the pack-out bench",
+  bench_ship_ready: "Working the ship-ready bench",
   refill_spacers: "Collecting prints for the spacer basket",
   collect_tpu: "Fetching TPU inserts from the P1S",
   collect_enclosures: "Fetching enclosures from the P2S and H2S",
@@ -57,6 +97,7 @@ export function getScenarioBlocker(
   ctx: SimContext,
 ): string | null {
   const { world } = ctx
+  if (isBenchScenario(params.scenarioId)) return null
   switch (params.scenarioId) {
     case "run_batch":
       return null
@@ -96,6 +137,11 @@ export function createScenarioTask(
   params: { scenarioId: ScenarioId },
   ctx: SimContext,
 ): SimTask {
+  if (isBenchScenario(params.scenarioId))
+    return runBenchScenario(
+      { tableId: BENCH_SCENARIOS[params.scenarioId].tableId },
+      ctx,
+    )
   switch (params.scenarioId) {
     case "run_batch":
       return runBatchScenario({}, ctx)
@@ -157,4 +203,36 @@ export function* engraveBoxesScenario(ctx: SimContext): SimTask {
     return
   }
   yield* runLaserJob({}, ctx)
+}
+
+/** One bench: fetch what it needs from the printers, then work through everything waiting there and move it on. */
+export function* runBenchScenario(
+  params: { tableId: TableId },
+  ctx: SimContext,
+): SimTask {
+  const { tableId } = params
+  if (ctx.world.integrated) {
+    if (tableId === "assembly_bench" && countEnclosuresOnPlates(ctx) > 0)
+      yield* collectEnclosures(ctx)
+    if (tableId === "pack_out_bench") {
+      yield* ensureInsertsAtPackOut(ctx)
+      if (countBookletsToFinish(ctx) > 0) yield* collectBooklets(ctx)
+    }
+  }
+  if (ctx.world.uvLaser && tableId === "pack_out_bench")
+    yield* ensureBoxesAtPackOut(ctx)
+  yield* runBench({ tableId }, ctx)
+}
+
+/** Does this bench have anything waiting, or a move to make on its own? */
+export function hasBenchWork(
+  params: { scenarioId: BenchScenarioId },
+  ctx: SimContext,
+): boolean {
+  const { tableId } = BENCH_SCENARIOS[params.scenarioId]
+  if (!ctx.tableLayout[tableId]) return false
+  return (
+    getNextUnitWork({ tableId }, ctx) !== null ||
+    getFollowUp({ tableId }, ctx) !== null
+  )
 }

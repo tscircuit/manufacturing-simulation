@@ -89,7 +89,7 @@ In Cosmos, pick "manufacturing-simulation-bare-unit" (listed under the main simu
   - **P2S and H2S (enclosures only):** they print the enclosure trays and covers. Eight sets are stacked at assembly. The last four sit on the printer plates until someone fetches them.
   - **Booklet printer, on the label bench:** a colour duplex laser (assumed to be a Brother HL-L3280CDW class printer) prints the 8-page manuals. Four folded booklets are at pack-out. Six more are printed and wait to be trimmed, folded, nested and stapled (about 4 s each), then carried to pack-out.
 
-  "Run the line" fetches whatever is missing before the bench that needs it.
+  "Whole line" fetches whatever is missing before the bench that needs it.
 - **Pack-out, by order:**
   1. The first motor of an order opens a mailer (no pink foam) and seats the lower cradle.
   2. Each motor gets the colour lid sticker on its cover and goes into its cradle, socket down.
@@ -135,19 +135,24 @@ The page works on touch screens, best with the phone turned sideways (portrait s
   - **Amber circle:** E takes the rack, however full, to QC.
 
   QC, pack-out and ship-ready then work with that many, and the carton ships with exactly what you built.
-- **Simulate: Full batch (25) or One at a time.** Full batch runs all 25 bench by bench. In simulation mode, One at a time runs a single motor from start to ship. Switching starts the line over.
-- **Jump to a bench with 25 ready** starts over with the whole batch already done up to that bench. Jumping to Ship-ready puts 25 packed mailers in the tote. Press E in game mode or run the batch from there.
+- **Simulate: Full batch (25) or One at a time.** Full batch runs all 25 bench by bench. In Sim, One at a time runs a single motor from start to ship. Switching starts the line over.
 - **3D prints are ready** finishes both running prints now, so their plates can be collected.
-- **Watch or Play.** In **Watch** (simulation) the operator works on their own; the **Send the operator to** buttons tell them what to do. In **Play** (game) you are the operator. Each mode's one-line help sits under the switch.
-- **Leaving work and coming back.** Pause with E and walk away. The operator first sets down whatever was in hand (the screwdriver, a screw, a carried rack or tote) where it is, so nothing floats. The paused work then waits at its bench, as it is, while you do anything else:
+- **Sim or Play.** In **Sim** the operator works on their own. In **Play** you are the operator. Each mode has a line of help under the switch.
+- **Scenarios (Sim).** The panel lists every scenario on the line, each with a **Run** button and a note on what's waiting:
+  - the whole line;
+  - each bench: assembly, QC, pack-out and ship-ready;
+  - each fetch job: prints, enclosures, TPU inserts, manuals, labels and engraving.
+
+  Run starts it now and the operator moves at once. **Stop** leaves it exactly where it is, parts set down, and it shows **Carry on**. Running a different scenario stops the current one the same way, and it waits until you go back to it. **Whole line** first carries on everything stopped, then runs the rest.
+- **Benches with nothing waiting.** A bench scenario with nothing waiting starts the line over, with the whole batch done up to that bench. For example, QC starts with every motor assembled in the rack. The row says so before you press Run.
+- **Leaving work in Play.** Pause with E and walk away. The operator first sets down whatever was in hand (the screwdriver, a screw, a carried rack or tote), so nothing floats. The paused work then waits at its bench while you do anything else:
   - E at any other bench does that bench's work.
   - E on a blue printer circle does that printer's job.
-  - Any button under **Send the operator to** runs now.
 
-  E back at the paused bench, C, or **Carry on** in the panel's **Waiting where you left it** list walks back, picks the parts up and carries on from exactly where you stopped. You never need Reset to switch jobs.
-- **Job buttons run now.** In Watch mode, a job button sets the current work aside, does the job, and goes straight back to it. A button with nothing to do is greyed out, and its tooltip says why. **Run the line** first goes back to everything set aside, then runs the rest of the line.
+  To pick it back up, press E back at the paused bench, press C, or use **Carry on** in the panel's **Waiting where you left it** list. The operator walks back and carries on from exactly where you stopped. You never need Reset to switch jobs.
+- **A scenario with nothing to do** (no printed labels yet, say) is greyed out, and its note says why.
 - **Labels printed** fills the Epson's tray; **Take printed labels to pack-out** (or E at the label bench) carries them over.
-- **Engraving done** finishes the UV laser's run; **Engrave boxes, take them to pack-out** (or E at the laser bench or its circle) unloads it, starts the next run and carries the engraved boxes over. Pack-out stops with a message if the next unit's box hasn't been engraved yet.
+- **Engraving done** finishes the UV laser's run; **Engrave boxes (UV laser)** (or E at the laser bench or its circle) unloads it, starts the next run and carries the engraved boxes over. Pack-out stops with a message if the next unit's box hasn't been engraved yet.
 - The timing panel shows how many units are at each stage, how many labels are at pack-out, and the spacer and printer status.
 
 ### Sound

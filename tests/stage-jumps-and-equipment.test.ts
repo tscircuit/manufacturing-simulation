@@ -213,7 +213,7 @@ test(
 )
 
 test(
-  "during a simulated batch, Collect labels runs now and the batch picks back up after",
+  "during a simulated batch, Collect labels runs now; the batch waits where it was until Run the line carries it on",
   () => {
     const simulation = new ManufacturingSimulation()
     const { ctx } = simulation
@@ -232,6 +232,11 @@ test(
       simulation.step(0.05)
     expect(ctx.world.labelPrinter.printedSheets.length).toBe(0)
     expect(ctx.world.units[0].stage).toBe("raw")
+    simulation.runUntilIdle({ dtSeconds: 0.05, maxSeconds: 300 })
+    // Nothing picks the batch back up on its own.
+    expect(simulation.isTaskRunning).toBe(false)
+    expect(simulation.stoppedScenarioIds).toEqual(["run_batch"])
+    simulation.startScenario("run_batch")
     for (
       let elapsedSeconds = 0;
       ctx.world.units[0].stage === "raw" && elapsedSeconds < 900;

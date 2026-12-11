@@ -9,8 +9,8 @@ import { getStationStandPose } from "lib/layout/get-station-stand-pose"
 import { OUTBOUND_SPOT, STATIONS } from "lib/layout/station-layout"
 import { TPU_INSERT } from "lib/models/tpu-insert"
 import { WHITE_MAILER_BOX } from "lib/models/white-mailer-box"
-import { getJobButtons } from "lib/simulation/job-buttons"
 import { ManufacturingSimulation } from "lib/simulation/manufacturing-simulation"
+import { getScenarioRows } from "lib/simulation/scenario-list"
 import { BOOKLET } from "lib/world/integrated-benches"
 import { Vector3 } from "three"
 
@@ -157,7 +157,7 @@ test("jumping to ship-ready has every order boxed in the tote", () => {
 })
 
 test(
-  "mid-assembly, Fetch TPU inserts runs now; the shift carries on after and still ships every order",
+  "mid-assembly, Fetch TPU inserts runs now; Run the line carries the shift on and still ships every order",
   () => {
     const simulation = new ManufacturingSimulation({
       productLine: "integrated",
@@ -183,6 +183,9 @@ test(
     )
       simulation.step(0.05)
     expect(integrated.tpuInserts.every((state) => !state.printer)).toBe(true)
+    simulation.runUntilIdle({ dtSeconds: 0.05, maxSeconds: 300 })
+    expect(simulation.stoppedScenarioIds).toEqual(["run_batch"])
+    simulation.startScenario("run_batch")
     simulation.runUntilIdle({ dtSeconds: 0.05, maxSeconds: 6000 })
     expect(simulation.heldWorkLabels).toHaveLength(0)
     expect(ctx.progress.isJobComplete).toBe(true)
@@ -201,19 +204,100 @@ test("in game mode the P1S bench collects the TPU insert, and the menu lists eac
   ctx.operator.position.set(pose.x, 0, pose.z)
   ctx.operator.ccwYawRadians = pose.ccwYawRadians
   expect(simulation.getGameActions().benchAction?.label).toContain("TPU")
-  const jobs = getJobButtons({ hasHeldWork: false }, ctx)
-  expect(jobs.map((job) => job.scenarioId)).toEqual([
+  const rows = getScenarioRows(
+    { runningScenarioId: null, stoppedScenarioIds: [] },
+    ctx,
+  )
+  expect(rows.map((row) => row.scenarioId)).toEqual([
     "run_batch",
+    "bench_assembly",
+    "bench_qc",
+    "bench_pack_out",
+    "bench_ship_ready",
     "collect_enclosures",
     "collect_tpu",
     "collect_booklets",
     "collect_labels",
   ])
-  expect(jobs.find((job) => job.scenarioId === "collect_tpu")?.label).toContain(
-    "(1)",
+  expect(rows.find((row) => row.scenarioId === "collect_tpu")?.detail).toBe(
+    "1 insert on the P1S",
   )
-  // Nothing printed on the label printer yet: that button waits.
-  expect(
-    jobs.find((job) => job.scenarioId === "collect_labels")?.blockedReason,
-  ).not.toBeNull()
+  expect(rows.find((row) => row.scenarioId === "bench_assembly")?.detail).toBe(
+    "12 motors waiting",
+  )
+  // Nothing printed on the label printer yet: that one waits.
+  expect(rows.find((row) => row.scenarioId === "collect_labels")?.state).toBe(
+    "blocked",
+  )
 })
+
+test(
+  "a bench scenario with nothing waiting starts over with the batch ready there, and the operator gets on with it",
+  () => {
+    const simulation = new ManufacturingSimulation({
+      productLine: "integrated",
+    })
+    const { ctx } = simulation
+    simulation.startScenario("bench_qc")
+    expect(simulation.runningScenarioId).toBe("bench_qc")
+    expect(
+      ctx.world.units
+        .slice(0, SHIFT_MOTOR_COUNT)
+        .every((unit) => unit.stage === "assembled"),
+    ).toBe(true)
+    for (
+      let elapsedSeconds = 0;
+      ctx.world.units[0].stage !== "tested" && elapsedSeconds < 600;
+      elapsedSeconds += 0.05
+    )
+      simulation.step(0.05)
+    expect(ctx.world.units[0].stage).toBe("tested")
+  },
+  { timeout: 120_000 },
+)
+
+test(
+  "Stop leaves assembly where it is; another scenario runs; Carry on finishes the same motor",
+  () => {
+    const simulation = new ManufacturingSimulation({
+      productLine: "integrated",
+    })
+    const { ctx } = simulation
+    const { world } = ctx
+    simulation.startScenario("bench_assembly")
+    for (
+      let elapsedSeconds = 0;
+      world.units[0].nextStepIndex < 4 && elapsedSeconds < 600;
+      elapsedSeconds += 0.05
+    )
+      simulation.step(0.05)
+    simulation.step(0.5)
+    expect(world.units[0].nextStepIndex).toBeGreaterThanOrEqual(4)
+    simulation.stopScenario()
+    expect(simulation.isTaskRunning).toBe(false)
+    expect(simulation.stoppedScenarioIds).toEqual(["bench_assembly"])
+    const unit = world.units[0]
+    expect(unit.stage).toBe("raw")
+    simulation.startScenario("collect_tpu")
+    simulation.runUntilIdle({ dtSeconds: 0.05, maxSeconds: 300 })
+    expect(world.integrated?.tpuInserts.every((state) => !state.printer)).toBe(
+      true,
+    )
+    // Still exactly where it stopped.
+    expect(unit.stage).toBe("raw")
+    expect(simulation.stoppedScenarioIds).toEqual(["bench_assembly"])
+    simulation.startScenario("bench_assembly")
+    expect(simulation.runningScenarioId).toBe("bench_assembly")
+    for (
+      let elapsedSeconds = 0;
+      unit.stage === "raw" && elapsedSeconds < 300;
+      elapsedSeconds += 0.05
+    )
+      simulation.step(0.05)
+    expect(unit.stage).toBe("assembled")
+    expect(
+      unit.longScrews.every((screw) => screw.parent === unit.motor.group),
+    ).toBe(true)
+  },
+  { timeout: 120_000 },
+)

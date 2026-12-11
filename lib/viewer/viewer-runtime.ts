@@ -19,12 +19,12 @@ import {
   getEquipmentPadAtOperator,
   getPadJob,
 } from "lib/simulation/equipment-pads"
-import { getJobButtons } from "lib/simulation/job-buttons"
 import type { LineStartId } from "lib/simulation/line-setup"
 import {
   type GameActionKind,
   ManufacturingSimulation,
 } from "lib/simulation/manufacturing-simulation"
+import { getScenarioRows } from "lib/simulation/scenario-list"
 import type { ScenarioId } from "lib/simulation/scenarios"
 import type { CameraHint, SimulationMode } from "lib/simulation/sim-context"
 import { addSceneLighting } from "lib/viewer/add-scene-lighting"
@@ -358,6 +358,12 @@ export class ViewerRuntime {
 
   setAutoCloseUp(isAutoCloseUp: boolean): void {
     this.isAutoCloseUp = isAutoCloseUp
+    this.emitHud()
+  }
+
+  /** Stop the running scenario where it is. */
+  stopScenario(): void {
+    this.simulation.stopScenario()
     this.emitHud()
   }
 
@@ -763,8 +769,11 @@ export class ViewerRuntime {
       labelsAtPackOut: countLabelsAtPackOut(ctx.world),
       printedLabelSheets: ctx.world.labelPrinter.printedSheets.length,
       spacersInBasket: ctx.world.spacerStock.length,
-      jobButtons: getJobButtons(
-        { hasHeldWork: this.simulation.heldWorkLabels.length > 0 },
+      scenarios: getScenarioRows(
+        {
+          runningScenarioId: this.simulation.runningScenarioId,
+          stoppedScenarioIds: this.simulation.stoppedScenarioIds,
+        },
         ctx,
       ),
       heldWork: this.simulation.heldWorkLabels,

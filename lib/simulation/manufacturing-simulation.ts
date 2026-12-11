@@ -39,8 +39,11 @@ import {
   unparkWork,
 } from "lib/simulation/pause-parking"
 import {
+  BENCH_SCENARIOS,
   createScenarioTask,
   getScenarioBlocker,
+  hasBenchWork,
+  isBenchScenario,
   runBatchScenario,
   SCENARIO_LABELS,
   type ScenarioId,
@@ -101,6 +104,8 @@ export interface HeldWork {
   label: string
   /** What the work is, e.g. "Running the line", to name it again once resumed. */
   what: string | null
+  /** The scenario it came from, so running that scenario again carries it on. */
+  scenarioId: ScenarioId | null
 }
 
 function restoreHands(pausePose: PausePose): void {
@@ -301,15 +306,32 @@ export class ManufacturingSimulation {
     if (task.next().done) this.activeTask = null
   }
 
+  /** The scenario running now (not paused), if any. */
+  get runningScenarioId(): ScenarioId | null {
+    return this.pausePose ? null : this.activeScenarioId
+  }
+
+  /** Scenarios stopped part-way, waiting where they were left. */
+  get stoppedScenarioIds(): ScenarioId[] {
+    const ids = this.heldWork.map((held) => held.scenarioId)
+    if (this.pausePose && this.activeScenarioId) ids.push(this.activeScenarioId)
+    return ids.filter((id): id is ScenarioId => id !== null)
+  }
+
   /**
-   * A scenario button runs now. Whatever the operator was doing is set aside
-   * exactly as it is (parts set down at its bench) and picked back up after.
-   * "Run the line" first goes back to everything set aside, then carries on.
+   * Run a scenario now. Whatever the operator was doing is set aside exactly
+   * as it is (parts set down at its bench) until you go back to it. A
+   * scenario stopped earlier carries on from where it stopped. "Run the
+   * line" first goes back to everything set aside, then runs the rest.
+   * A bench with nothing waiting starts over with the batch ready there.
    */
   startScenario(scenarioId: ScenarioId): void {
     const { ctx } = this
+    if (this.activeScenarioId === scenarioId && !this.sideTask) {
+      if (this.pausePose) this.setTaskPaused(false)
+      return
+    }
     if (scenarioId === "run_batch") {
-      if (this.activeScenarioId === "run_batch" && !this.pausePose) return
       this.holdActiveTask()
       // Carry on from wherever the line is; start over once everything has shipped.
       if (
@@ -327,7 +349,14 @@ export class ManufacturingSimulation {
         ),
         SCENARIO_LABELS.run_batch,
       )
-      this.activeScenarioId = "run_batch"
+      this.activeScenarioId = this.activeTask ? "run_batch" : null
+      return
+    }
+    const heldIndex = this.heldWork.findIndex(
+      (held) => held.scenarioId === scenarioId,
+    )
+    if (heldIndex !== -1) {
+      this.resumeHeldWork({ index: heldIndex })
       return
     }
     const blocker = getScenarioBlocker({ scenarioId }, ctx)
@@ -336,14 +365,26 @@ export class ManufacturingSimulation {
       ctx.statusText = blocker
       return
     }
-    if (this.activeScenarioId === scenarioId && !this.pausePose) return
-    this.holdActiveTask()
+    if (isBenchScenario(scenarioId) && !hasBenchWork({ scenarioId }, ctx)) {
+      // Nothing waiting there: start over with the batch ready at that bench.
+      this.startAt(BENCH_SCENARIOS[scenarioId].startId)
+    } else this.holdActiveTask()
     ctx.statusText = SCENARIO_LABELS[scenarioId]
     this.startTask(
       createScenarioTask({ scenarioId }, ctx),
       SCENARIO_LABELS[scenarioId],
     )
     this.activeScenarioId = this.activeTask ? scenarioId : null
+  }
+
+  /** Stop the running scenario where it is; running it again carries on from there. */
+  stopScenario(): void {
+    if (!this.activeTask) return
+    const label = this.activeLabel
+    this.holdActiveTask()
+    this.ctx.statusText = label
+      ? `Stopped: ${label.toLowerCase()}. Run it again to carry on.`
+      : "Stopped. Run it again to carry on."
   }
 
   /**
@@ -354,6 +395,7 @@ export class ManufacturingSimulation {
     if (this.sideTask && this.pausePose && this.activeTask) {
       // An errand done during a pause: keep the paused work, then hold the errand too.
       this.pushHeldWork({ task: this.activeTask, pausePose: this.pausePose })
+      this.activeScenarioId = null
       this.activeTask = this.sideTask
       this.sideTask = null
       this.pausePose = null
@@ -383,7 +425,13 @@ export class ManufacturingSimulation {
     const label = pausePose.tableId
       ? `${TABLE_PLACEMENTS[pausePose.tableId].label}: ${doing || what || "paused"}`
       : (what ?? (doing || "Work in progress"))
-    this.heldWork.push({ task, pausePose, label, what })
+    this.heldWork.push({
+      task,
+      pausePose,
+      label,
+      what,
+      scenarioId: this.activeScenarioId,
+    })
     this.activeLabel = null
   }
 
@@ -391,18 +439,22 @@ export class ManufacturingSimulation {
    * Go back to work set aside: the newest, or the one at `tableId`.
    * Anything running is set aside first. Returns false if nothing was held there.
    */
-  resumeHeldWork(params: { tableId?: TableId | null } = {}): boolean {
+  resumeHeldWork(
+    params: { tableId?: TableId | null; index?: number } = {},
+  ): boolean {
     const index =
-      params.tableId === undefined
+      params.index ??
+      (params.tableId === undefined
         ? this.heldWork.length - 1
         : this.heldWork.findIndex(
             (held) => held.pausePose.tableId === params.tableId,
-          )
-    if (index < 0) return false
+          ))
+    if (index < 0 || index >= this.heldWork.length) return false
     const [held] = this.heldWork.splice(index, 1)
     this.holdActiveTask()
     this.activeTask = resumeWhereLeftOff(held, this.ctx)
     this.activeLabel = held.what
+    this.activeScenarioId = held.scenarioId
     this.pausePose = null
     if (this.activeTask.next().done) this.activeTask = null
     return true
@@ -607,10 +659,9 @@ export class ManufacturingSimulation {
         // A side job asked for during a task that had no unit boundary left runs now.
         if (ctx.progress.pendingSideJob) this.startTask(runPendingSideJob(ctx))
         else if (this.heldWork.length > 0) {
-          // Watching: go straight back to what was set aside. Playing: say where it waits.
-          if (ctx.mode === "simulation") this.resumeHeldWork()
-          else
-            ctx.statusText = `${ctx.statusText}. Press C to go back to ${this.heldWork[this.heldWork.length - 1].label.split(":")[0].toLowerCase()}.`
+          // What was set aside waits where it was until you go back to it.
+          const waiting = this.heldWork[this.heldWork.length - 1]
+          ctx.statusText = `${ctx.statusText}. ${waiting.what ?? waiting.label} is waiting: ${ctx.mode === "game" ? "press C" : "run it"} to carry on.`
         }
       }
     } else if (ctx.mode === "game") {

@@ -117,7 +117,8 @@ export function ManufacturingSimulationViewer(
             detailsRef={controlDetailsRef}
             mode={hud.mode}
             productLine={hud.productLine}
-            jobButtons={hud.jobButtons}
+            scenarios={hud.scenarios}
+            onScenarioStop={() => runtimeRef.current?.stopScenario()}
             heldWork={hud.heldWork}
             isWorking={hud.isWorking}
             onCarryOn={() => runtimeRef.current?.carryOn()}
@@ -134,7 +135,6 @@ export function ManufacturingSimulationViewer(
             onPauseToggle={() => runtimeRef.current?.togglePause()}
             onSpeedChange={(speed) => runtimeRef.current?.setSpeed(speed)}
             onReset={() => runtimeRef.current?.reset()}
-            onStartAt={(startId) => runtimeRef.current?.startAt(startId)}
             onPrintsReady={() => runtimeRef.current?.finishPrintsNow()}
             onLabelsPrinted={() => runtimeRef.current?.printLabelsNow()}
             onEngravingDone={() => runtimeRef.current?.finishEngravingNow()}

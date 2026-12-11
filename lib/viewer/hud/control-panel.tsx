@@ -7,44 +7,25 @@ import {
   KIT_TABLE_LAYOUT,
   WORK_TABLE,
 } from "lib/layout/station-layout"
-import type { JobButton } from "lib/simulation/job-buttons"
-import { LINE_STARTS, type LineStartId } from "lib/simulation/line-setup"
+import type { ScenarioRow } from "lib/simulation/scenario-list"
 import type { ScenarioId } from "lib/simulation/scenarios"
 import type { SimulationMode } from "lib/simulation/sim-context"
 import type { ReactNode, Ref } from "react"
 
-const BARE_UNIT_START_LABELS: Record<LineStartId, string> = {
-  assembly: "QC: boards in the untested tray",
-  qc: "QC: boards in the untested tray",
-  pack_out: "Bagging: passed boards in the tray",
-  ship_ready: "Ship-ready: bagged, in the tote",
-}
-
-const INTEGRATED_START_LABELS: Record<LineStartId, string> = {
-  assembly: "Assembly: motors and enclosures",
-  qc: "QC: assembled, in the rack",
-  pack_out: "Pack-out: tested, inserts ready",
-  ship_ready: "Ship-ready: orders boxed, in the tote",
-}
 const MODE_HELP: Record<SimulationMode, string> = {
   simulation:
-    "Watch: the operator works on their own. Send them to a job below and watch it play out.",
+    "Sim: pick a scenario and press Run; the operator does it on their own. Stop leaves it exactly where it is, and Run again carries on. Switching scenarios keeps the others as they are.",
   game: "Play: you are the operator. Walk with WASD or the arrows, E works the bench you stand at, R carries what's ready to the next bench, C goes back to work you left.",
 }
 
 const SPEED_OPTIONS = [0.5, 1, 2, 4, 8, 16]
-const LINE_START_IDS: LineStartId[] = [
-  "assembly",
-  "qc",
-  "pack_out",
-  "ship_ready",
-]
 
 export function ControlPanel(props: {
   detailsRef: Ref<HTMLDetailsElement>
   mode: SimulationMode
   productLine: ProductLine
-  jobButtons: JobButton[]
+  scenarios: ScenarioRow[]
+  onScenarioStop: () => void
   /** Work paused or set aside, newest last. */
   heldWork: string[]
   isWorking: boolean
@@ -58,7 +39,6 @@ export function ControlPanel(props: {
   onPauseToggle: () => void
   onSpeedChange: (speed: number) => void
   onReset: () => void
-  onStartAt: (startId: LineStartId) => void
   onPrintsReady: () => void
   onLabelsPrinted: () => void
   onEngravingDone: () => void
@@ -90,7 +70,7 @@ export function ControlPanel(props: {
                 aria-pressed={props.mode === "simulation"}
                 onClick={() => props.onModeChange("simulation")}
               >
-                Watch
+                Sim
               </button>
               <button
                 type="button"
@@ -136,25 +116,42 @@ export function ControlPanel(props: {
             </div>
           )}
           <div className="grp stack">
-            <span className="eyebrow">Send the operator to</span>
-            {props.jobButtons.map((job) => (
-              <button
-                key={job.scenarioId}
-                type="button"
-                disabled={job.blockedReason !== null}
-                title={job.blockedReason ?? undefined}
-                onClick={() => props.onScenarioStart(job.scenarioId)}
-              >
-                {job.label}
-              </button>
-            ))}
-            <span className="muted help">
-              {props.mode === "game"
-                ? "Sends the operator to do it for you and switches to Watch."
-                : "Runs now. What they were doing waits at its bench, and they go back to it after."}
-            </span>
+            <span className="eyebrow">Scenarios</span>
+            <ul className="scenarios">
+              {props.scenarios.map((scenario) => (
+                <li key={scenario.scenarioId} data-state={scenario.state}>
+                  <span className="what">
+                    <span>{scenario.label}</span>
+                    <span className="muted">{scenario.detail}</span>
+                  </span>
+                  {scenario.state === "running" ? (
+                    <button type="button" onClick={props.onScenarioStop}>
+                      Stop
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={scenario.state === "blocked"}
+                      title={
+                        scenario.state === "blocked"
+                          ? scenario.detail
+                          : undefined
+                      }
+                      onClick={() => props.onScenarioStart(scenario.scenarioId)}
+                    >
+                      {scenario.state === "stopped" ? "Carry on" : "Run"}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {props.mode === "game" && (
+              <span className="muted help">
+                Running a scenario switches to Sim.
+              </span>
+            )}
           </div>
-          {props.heldWork.length > 0 && (
+          {props.mode === "game" && props.heldWork.length > 0 && (
             <div className="grp stack">
               <span className="eyebrow">Waiting where you left it</span>
               {props.heldWork.map((label, index) => (
@@ -172,38 +169,6 @@ export function ControlPanel(props: {
               </button>
             </div>
           )}
-          <div className="grp stack">
-            <span className="eyebrow">
-              Jump to a bench with {props.jobUnitCount} ready
-            </span>
-            <select
-              aria-label="Start the batch at a bench"
-              value=""
-              onChange={(event) => {
-                const startId = LINE_START_IDS.find(
-                  (id) => id === event.target.value,
-                )
-                if (startId) props.onStartAt(startId)
-              }}
-            >
-              <option value="" disabled>
-                Choose a bench…
-              </option>
-              {LINE_START_IDS.filter(
-                // The bare-unit line has no assembly bench.
-                (startId) =>
-                  props.productLine !== "bagged" || startId !== "assembly",
-              ).map((startId) => (
-                <option key={startId} value={startId}>
-                  {props.productLine === "bagged"
-                    ? BARE_UNIT_START_LABELS[startId]
-                    : props.productLine === "integrated"
-                      ? INTEGRATED_START_LABELS[startId]
-                      : LINE_STARTS[startId].label}
-                </option>
-              ))}
-            </select>
-          </div>
           <div className="grp stack">
             <span className="eyebrow">Equipment</span>
             <div className="row">
