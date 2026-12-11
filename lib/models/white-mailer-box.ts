@@ -61,6 +61,10 @@ export interface WhiteMailerBox {
   engraving: Mesh
   /** Where the 2" x 1" thermal UPC sticker goes: the bottom face, front-left corner, printed side down. */
   barcodeSpot: Object3D
+  /** A 4" x 6" carrier label across the closed lid, its 6" along the box (lid coordinates). */
+  shippingLabelSpot: Object3D
+  /** The 2" x 4" box label turned sideways on the front face, its 4" along the box. */
+  frontLabelSpot: Object3D
 }
 
 /** The engraved country-of-origin mark on the base: about 50 x 9 mm. */
@@ -89,7 +93,14 @@ function addPocket(params: {
   params.foam.holes.push(offsetHole)
 }
 
-export function createWhiteMailerBox(): WhiteMailerBox {
+/**
+ * `withFoam: false` leaves out the pink foam, for products that travel in
+ * their own printed insert.
+ */
+export function createWhiteMailerBox(
+  params: { withFoam?: boolean } = {},
+): WhiteMailerBox {
+  const withFoam = params.withFoam ?? true
   const group = new Group()
   const board = createStandardMaterial({ color: 0xf7f7f4, roughness: 0.85 })
   const foam = createStandardMaterial({ color: PINK_FOAM_COLOR, roughness: 1 })
@@ -131,19 +142,20 @@ export function createWhiteMailerBox(): WhiteMailerBox {
   })
   for (const pocket of Object.values(BOX_POCKETS))
     addPocket({ foam: pocketFrame, pocket })
-  group.add(
-    createBoxMesh({
-      size: [innerLengthM, b.bottomFoamSlabM, innerWidthM],
-      material: foam,
-      position: [0, t + b.bottomFoamSlabM / 2, 0],
-    }),
-    createExtrudedMesh({
-      shape: pocketFrame,
-      depthM: b.bottomFoamHeightM - b.bottomFoamSlabM,
-      material: foam,
-      baseYM: t + b.bottomFoamSlabM,
-    }),
-  )
+  if (withFoam)
+    group.add(
+      createBoxMesh({
+        size: [innerLengthM, b.bottomFoamSlabM, innerWidthM],
+        material: foam,
+        position: [0, t + b.bottomFoamSlabM / 2, 0],
+      }),
+      createExtrudedMesh({
+        shape: pocketFrame,
+        depthM: b.bottomFoamHeightM - b.bottomFoamSlabM,
+        material: foam,
+        baseYM: t + b.bottomFoamSlabM,
+      }),
+    )
 
   const lid = new Group()
   lid.position.set(0, b.heightM, -b.widthM / 2)
@@ -159,17 +171,32 @@ export function createWhiteMailerBox(): WhiteMailerBox {
       material: board,
       position: [0, -0.011, b.widthM - t * 1.5],
     }),
-    createBoxMesh({
-      size: [innerLengthM - 0.004, b.lidFoamThicknessM, innerWidthM - 0.004],
-      material: foam,
-      position: [0, -b.lidFoamThicknessM / 2, b.widthM / 2],
-    }),
   )
+  if (withFoam)
+    lid.add(
+      createBoxMesh({
+        size: [innerLengthM - 0.004, b.lidFoamThicknessM, innerWidthM - 0.004],
+        material: foam,
+        position: [0, -b.lidFoamThicknessM / 2, b.widthM / 2],
+      }),
+    )
   const lidTip = new Object3D()
   lidTip.position.set(0, t, b.widthM)
   const stickerSpot = new Object3D()
   stickerSpot.position.set(-b.lengthM / 2 + 0.034, t, b.widthM / 2)
-  lid.add(lidTip, stickerSpot)
+  const shippingLabelSpot = new Object3D()
+  shippingLabelSpot.position.set(0, t, b.widthM / 2)
+  lid.add(lidTip, stickerSpot, shippingLabelSpot)
+  // Sticker local +Y is its printed face and its length runs along Z: face it
+  // out of the front (+Z), length downward, then turn it so the 4" runs along X.
+  const frontLabelSpot = new Object3D()
+  frontLabelSpot.position.set(0, b.heightM * 0.5, b.widthM / 2 + 0.0002)
+  frontLabelSpot.quaternion
+    .setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2)
+    .multiply(
+      new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2),
+    )
+  group.add(frontLabelSpot)
 
   const engraving = new Mesh(
     new PlaneGeometry(ORIGIN_ENGRAVING.widthM, ORIGIN_ENGRAVING.heightM),
@@ -203,7 +230,16 @@ export function createWhiteMailerBox(): WhiteMailerBox {
       new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2),
     )
   group.add(barcodeSpot)
-  return { group, lid, lidTip, stickerSpot, engraving, barcodeSpot }
+  return {
+    group,
+    lid,
+    lidTip,
+    stickerSpot,
+    engraving,
+    barcodeSpot,
+    shippingLabelSpot,
+    frontLabelSpot,
+  }
 }
 
 /** Whether "Made in China" has been lasered into the box. */

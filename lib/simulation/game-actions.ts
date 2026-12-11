@@ -26,6 +26,7 @@ import {
   pickUpLooseScrewdriver,
   putBackLooseScrewdriver,
 } from "lib/job/screwdriver-motions"
+import { getBookletJob, getEnclosureJob, getTpuJob } from "lib/job/side-jobs"
 import {
   BATCH_SIZE,
   getLayoutPlacements,
@@ -61,6 +62,8 @@ export interface GameActions {
   sideJobAction: SideJob | null
   /** C: go back to the paused work and carry on. */
   resumeLabel: string | null
+  /** E at a bench where work was set aside: pick it back up there. */
+  resumeHereLabel: string | null
   /** While a task runs, E pauses or resumes it in place. */
   pauseLabel: "Pause" | "Resume" | null
   /** Why E can't run this bench's work right now. */
@@ -178,12 +181,21 @@ function getOneAtATimeAssemblyActions(
   return actions
 }
 
-/** What the player can do right now. While a task runs, only pausing is offered. */
+/**
+ * What the player can do right now. While a task runs, only pausing is
+ * offered. Once the player walks away from paused work, every bench works
+ * as usual (the paused work is set aside), and E at a bench where work was
+ * set aside picks it back up.
+ */
 export function getGameActions(
   params: {
     isTaskRunning: boolean
     isTaskPaused: boolean
     isSideTaskRunning: boolean
+    /** Paused and walked off: the work's parts are set down at its bench. */
+    hasWalkedAway: boolean
+    /** Benches with work set aside (paused or held), if any. */
+    heldTableIds: Array<TableId | null>
   },
   ctx: SimContext,
 ): GameActions {
@@ -195,32 +207,30 @@ export function getGameActions(
     blockedReason: null,
     sideJobAction: null,
     resumeLabel: null,
+    resumeHereLabel: null,
   }
   if (ctx.mode !== "game") return actions
   if (params.isSideTaskRunning) return actions
-  if (params.isTaskRunning) {
-    actions.pauseLabel = params.isTaskPaused ? "Resume" : "Pause"
-    if (!params.isTaskPaused) return actions
-    actions.resumeLabel = "Go back and carry on"
-    const pad = getEquipmentPadAtOperator(ctx)
-    if (!pad) return actions
-    const isCarryingLoad = ctx.operator.group.children.some(
-      (child) => child.userData.isCarried,
-    )
-    if (isCarryingLoad) {
-      actions.blockedReason =
-        "Set down what you're carrying first: press C to carry on with it"
-      return actions
-    }
-    actions.sideJobAction = getPadJob(pad, ctx)
-    if (!actions.sideJobAction)
-      actions.blockedReason =
-        pad.id === "label_printer"
-          ? "No printed label sheets yet. Press C to carry on."
-          : pad.id === "uv_laser"
-            ? "Nothing to do at the UV laser yet. Press C to carry on."
-            : "No finished plates yet. Press C to carry on."
+  if (params.isTaskRunning && !params.isTaskPaused) {
+    actions.pauseLabel = "Pause"
     return actions
+  }
+  if (params.isTaskRunning && !params.hasWalkedAway) {
+    actions.pauseLabel = "Resume"
+    actions.resumeLabel = "Carry on"
+    return actions
+  }
+  if (params.heldTableIds.length > 0)
+    actions.resumeLabel = "Go back and carry on"
+  const tableHere = getBenchAtOperator(ctx)
+  if (tableHere && params.heldTableIds.includes(tableHere)) {
+    actions.resumeHereLabel = "Carry on where you left off"
+    return actions
+  }
+  const pad = params.isTaskPaused ? getEquipmentPadAtOperator(ctx) : null
+  if (pad) {
+    actions.sideJobAction = getPadJob(pad, ctx)
+    if (actions.sideJobAction) return actions
   }
   const { progress, operator, world } = ctx
   const tableId = getBenchAtOperator(ctx)
@@ -244,6 +254,32 @@ export function getGameActions(
   }
   if (!tableId || progress.isHoldingLooseScrewdriver) return actions
 
+  // Integrated line: the printers and the booklet printer each have one job.
+  const integratedJob =
+    !world.integrated || !handsAreEmpty
+      ? null
+      : tableId === "tpu_bench"
+        ? getTpuJob(ctx)
+        : tableId === "printer_bench"
+          ? getEnclosureJob(ctx)
+          : tableId === "label_bench" &&
+              world.labelPrinter.printedSheets.length === 0
+            ? getBookletJob(ctx)
+            : null
+  if (integratedJob) {
+    actions.benchAction = {
+      label:
+        integratedJob.label.charAt(0).toUpperCase() +
+        integratedJob.label.slice(1),
+      createTask: integratedJob.createTask,
+    }
+    return actions
+  }
+  if (
+    world.integrated &&
+    (tableId === "tpu_bench" || tableId === "printer_bench")
+  )
+    return actions
   if (tableId === "printer_bench") {
     const finishedCount = getFinishedPrinters(ctx).length
     if (finishedCount > 0 && (handsAreEmpty || world.carriedTub)) {

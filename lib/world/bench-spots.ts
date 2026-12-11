@@ -110,6 +110,45 @@ export const PRINTER_BENCH_SPOTS = {
   emptyTubs: new Vector3(-0.075, TOP, 0.27),
 }
 
+/**
+ * The integrated-motor line on the kit benches. Assembly: enclosure trays and
+ * covers by colour where the spacer basket stood. Pack-out: mailers, one TPU
+ * insert pair per order, booklets and lid stickers where the cables and
+ * chargers were. Ship-ready: the FedEx label printer and the pickup tote.
+ */
+export const INTEGRATED_BENCH_SPOTS = {
+  trayStacks: {
+    black: new Vector3(0.085, TOP, 0.33),
+    gray: new Vector3(0.14, TOP, 0.33),
+  },
+  coverStacks: {
+    black: new Vector3(0.2, TOP, 0.33),
+    gray: new Vector3(0.2, TOP, 0.27),
+  },
+  boxStacks: [new Vector3(0.62, TOP, -0.25), new Vector3(0.42, TOP, -0.25)],
+  insertStacks: [
+    new Vector3(0.21, TOP, -0.24),
+    new Vector3(0.01, TOP, -0.24),
+    new Vector3(-0.19, TOP, -0.24),
+  ],
+  booklets: new Vector3(-0.2, TOP, 0.02),
+  lidStickerSheets: new Vector3(-0.27, TOP, 0.22),
+  fedexPrinter: new Vector3(-0.48, TOP, -0.12),
+  /** Where a printed FedEx label waits, flat, before it goes on. */
+  fedexLabelRest: new Vector3(-0.3, TOP, 0.27),
+  pickupTote: new Vector3(-0.05, TOP, -0.05),
+  /** The P1S on its own bench. */
+  tpuPrinter: new Vector3(0, TOP, -0.05),
+  /** Where TPU pairs wait on the TPU bench before the walk to pack-out. */
+  tpuCarryStack: new Vector3(0.45, TOP, 0.1),
+  /** The booklet printer at the left end of the label bench. */
+  bookletPrinter: new Vector3(-0.6, TOP, -0.1),
+  /** Where printed sheets are trimmed, folded and stapled. */
+  bookletFinishing: new Vector3(-0.3, TOP, 0.22),
+  /** Where enclosure sets wait on the printer bench before the walk to assembly. */
+  enclosureCarryStack: new Vector3(0.1, TOP, 0.27),
+}
+
 /** The UV laser bench on the east wall. */
 export const LASER_BENCH_SPOTS = {
   laser: new Vector3(0.1, TOP, -0.1),

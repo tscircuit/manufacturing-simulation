@@ -13,7 +13,15 @@ export const STICKER = {
 } as const
 
 /** Which printed design a sticker carries; the viewer picks the texture by this. */
-export type StickerArtwork = "kit_label" | "esd_caution" | "fnsku" | "upc"
+export type StickerArtwork =
+  | "kit_label"
+  | "esd_caution"
+  | "fnsku"
+  | "upc"
+  | "lid_sticker"
+  | "motor_label"
+  | "booklet"
+  | "fedex"
 
 /**
  * The printed face is a separate mesh tagged `isStickerFace` (and its

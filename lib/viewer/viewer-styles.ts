@@ -40,6 +40,19 @@ export const VIEWER_STYLES = `
 .msim .row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
 .msim button, .msim select { font: inherit; color: var(--fg); background: var(--btn); border: 1px solid var(--line); border-radius: 4px; padding: 6px 9px; cursor: pointer; }
 .msim button:hover { border-color: var(--muted); }
+.msim button:disabled { opacity: .45; cursor: not-allowed; }
+.msim button:disabled:hover { border-color: var(--line); }
+.msim .muted { color: var(--muted); }
+.msim .help { font-size: 12px; line-height: 1.35; margin: 0; }
+.msim ul.scenarios { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.msim ul.scenarios li { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); }
+.msim ul.scenarios li:first-child { border-top: 0; }
+.msim ul.scenarios .what { display: flex; flex-direction: column; min-width: 0; }
+.msim ul.scenarios .what .muted { font-size: 11px; line-height: 1.3; }
+.msim ul.scenarios li[data-state="running"] .what > span:first-child { font-weight: 600; }
+.msim ul.scenarios li[data-state="running"] button { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.msim ul.scenarios li[data-state="stopped"] .what .muted { color: var(--accent); }
+.msim ul.scenarios button { min-width: 72px; }
 .msim button:focus-visible, .msim select:focus-visible, .msim summary:focus-visible, .msim canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .msim button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
 .msim .seg { display: grid; grid-template-columns: 1fr 1fr; }

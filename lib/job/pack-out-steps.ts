@@ -45,7 +45,7 @@ const LABEL_PEEL_QUATERNION = new Quaternion().setFromAxisAngle(
 )
 const TOTE_LIFT_M = 0.34
 
-function* openOrCloseLid(params: {
+export function* openOrCloseLid(params: {
   box: WhiteMailerBox
   hand: OperatorHand
   isOpening: boolean

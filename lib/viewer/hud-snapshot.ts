@@ -1,4 +1,5 @@
 import type { ProductLine } from "lib/job/job-plan"
+import type { ScenarioRow } from "lib/simulation/scenario-list"
 import type { SimulationMode } from "lib/simulation/sim-context"
 import type { CameraMode } from "lib/viewer/camera-rig"
 import type { UnitStage } from "lib/world/create-world"
@@ -42,4 +43,10 @@ export interface HudSnapshot {
   spacersInBasket: number
   /** One status line per 3D printer. */
   printerLines: string[]
+  /** Every scenario on this line, with what's waiting and whether it's running. */
+  scenarios: ScenarioRow[]
+  /** Work paused or set aside, newest last, e.g. "Assembly bench: driving long screw 2". */
+  heldWork: string[]
+  /** The operator is busy with something (not paused). */
+  isWorking: boolean
 }

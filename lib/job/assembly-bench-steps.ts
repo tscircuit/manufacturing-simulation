@@ -46,7 +46,7 @@ import { Vector3 } from "three"
 export const SCREW_TURN_RADIANS = 15
 const SCREW_DRIVE_SECONDS = 1.4
 /** From the operator's side, clear of the window mullions; the operator fades if he's in the way. */
-const ASSEMBLY_CLOSE_UP = {
+export const ASSEMBLY_CLOSE_UP = {
   azimuthRadians: 0.9,
   elevationRadians: 0.85,
   distanceM: 0.6,
@@ -74,7 +74,10 @@ function* moveScrewdriverTo(
   )
 }
 
-function* loadMotorIntoJig(params: UnitParams, ctx: SimContext): SimTask {
+export function* loadMotorIntoJig(
+  params: UnitParams,
+  ctx: SimContext,
+): SimTask {
   const { motor } = ctx.world.units[params.unitIndex]
   releaseSlot({
     container: ctx.world.motorFoamStand,
@@ -103,7 +106,10 @@ function* loadMotorIntoJig(params: UnitParams, ctx: SimContext): SimTask {
   yield* releaseHand(hand)
 }
 
-function* removeStockScrews(params: UnitParams, ctx: SimContext): SimTask {
+export function* removeStockScrews(
+  params: UnitParams,
+  ctx: SimContext,
+): SimTask {
   const { world } = ctx
   const { screwdriver, usedScrewBin } = world
   const { motor } = world.units[params.unitIndex]
@@ -249,7 +255,14 @@ function* fitControllerPcb(params: UnitParams, ctx: SimContext): SimTask {
   yield* releaseHand(hand)
 }
 
-function* driveLongScrews(params: UnitParams, ctx: SimContext): SimTask {
+/**
+ * Drive the four long screws down to `seatYM` (motor coordinates, the
+ * underside of the heads), through whatever sits on the back face.
+ */
+export function* driveLongScrewsTo(
+  params: UnitParams & { seatYM: number; throughLabel: string },
+  ctx: SimContext,
+): SimTask {
   const { world } = ctx
   const { screwdriver } = world
   const unit = world.units[params.unitIndex]
@@ -295,10 +308,10 @@ function* driveLongScrews(params: UnitParams, ctx: SimContext): SimTask {
       },
     })
 
-    ctx.statusText = `Unit ${params.unitIndex + 1}: driving long screw ${index + 1} of 4 through the PCB and spacer`
+    ctx.statusText = `Unit ${params.unitIndex + 1}: driving long screw ${index + 1} of 4 through ${params.throughLabel}`
     const holeX = corner.xSign * halfPitchM
     const holeZ = corner.zSign * halfPitchM
-    const screwStartYM = PCB_TOP_ABOVE_MOUNT_FACE_M + LONG_SCREW_SHANK_M
+    const screwStartYM = params.seatYM + LONG_SCREW_SHANK_M
     yield* moveScrewdriverTo(
       {
         localPosition: getPointInTableFrame(
@@ -334,7 +347,10 @@ function* driveLongScrews(params: UnitParams, ctx: SimContext): SimTask {
   yield* releaseHand(ctx.operator.leftHand)
 }
 
-function* plugInMotorCable(params: UnitParams, ctx: SimContext): SimTask {
+export function* plugInMotorCable(
+  params: UnitParams,
+  ctx: SimContext,
+): SimTask {
   const { world, operator } = ctx
   const unit = world.units[params.unitIndex]
   const { motor, pcb } = unit
@@ -414,7 +430,10 @@ function* plugInMotorCable(params: UnitParams, ctx: SimContext): SimTask {
   motorCable.cable.slackOffset.set(0, 0.014, 0)
 }
 
-function* rackFinishedAssembly(params: UnitParams, ctx: SimContext): SimTask {
+export function* rackFinishedAssembly(
+  params: UnitParams,
+  ctx: SimContext,
+): SimTask {
   const { world, operator } = ctx
   const { motor } = world.units[params.unitIndex]
   const hand = operator.rightHand
@@ -483,7 +502,15 @@ const ASSEMBLY_STEPS: JobStep[] = [
     station: STATIONS.assembly,
     closeUpView: { ...ASSEMBLY_CLOSE_UP, distanceM: 0.65 },
     getFocusPoint: (_params, ctx) => getJigFocusPoint(ctx),
-    run: driveLongScrews,
+    run: (params, ctx) =>
+      driveLongScrewsTo(
+        {
+          ...params,
+          seatYM: PCB_TOP_ABOVE_MOUNT_FACE_M,
+          throughLabel: "the PCB and spacer",
+        },
+        ctx,
+      ),
   },
   {
     label: "Plug in the motor cable",

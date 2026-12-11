@@ -1,5 +1,12 @@
 import { releaseSlot, reserveSlot } from "lib/job/container-slots"
+import {
+  ENCLOSURE_BOLT_SEAT_Y_M,
+  ENCLOSURE_COVER_ON_MOTOR,
+  ENCLOSURE_TRAY_ON_MOTOR,
+  PCB_IN_ENCLOSURE,
+} from "lib/job/integrated-assembly-steps"
 import { takeNextFromSheets, takeNextLabel } from "lib/job/label-stock"
+import { getUnitInOrder } from "lib/job/shopify-orders"
 import {
   FINISHED_RACK_SHUTTLE,
   READY_RACK_SHUTTLE,
@@ -26,10 +33,12 @@ import { ESD_BAG, setEsdBagFilled } from "lib/models/esd-bag"
 import { createM3Screw, LONG_SCREW_SHANK_M } from "lib/models/nema17-motor"
 import { createPartKit } from "lib/models/part-kit"
 import { createScrewPouch } from "lib/models/screw-pouch"
+import { TPU_INSERT } from "lib/models/tpu-insert"
 import {
   BOX_POCKETS,
   POCKET_FLOOR_YM,
   setBoxEngraved,
+  WHITE_MAILER_BOX,
 } from "lib/models/white-mailer-box"
 import type { SimContext } from "lib/simulation/sim-context"
 import {
@@ -43,6 +52,10 @@ import {
   scatter,
   setOutMotorCable,
 } from "lib/world/create-world"
+import {
+  restackBooklets,
+  stackInsertAtPackOut,
+} from "lib/world/integrated-benches"
 import { type Object3D, Vector3 } from "three"
 
 /** The line benches a session can start at, each with a full batch ready for it. */
@@ -94,17 +107,32 @@ function assembleUnitInstantly(
     stockScrew.group.quaternion.copy(SCREW_LYING_QUATERNION)
     world.removedStockScrews.push(stockScrew.group)
   }
-  const spacer = createBackfaceSpacer()
-  motor.group.add(spacer)
-  spacer.position.copy(SPACER_ON_MOTOR)
-  unit.spacer = spacer
-  motor.group.add(pcb.group)
-  pcb.group.position.copy(PCB_ON_MOTOR)
-  pcb.group.quaternion.identity()
+  const { enclosureTray, enclosureCover } = unit
+  if (enclosureTray && enclosureCover) {
+    // Integrated motor: the board in its enclosure, bolts through the cover.
+    for (const [part, position] of [
+      [enclosureTray, ENCLOSURE_TRAY_ON_MOTOR],
+      [pcb.group, PCB_IN_ENCLOSURE],
+      [enclosureCover.group, ENCLOSURE_COVER_ON_MOTOR],
+    ] as const) {
+      motor.group.add(part)
+      part.position.copy(position)
+      part.quaternion.identity()
+    }
+  } else {
+    const spacer = createBackfaceSpacer()
+    motor.group.add(spacer)
+    spacer.position.copy(SPACER_ON_MOTOR)
+    unit.spacer = spacer
+    motor.group.add(pcb.group)
+    pcb.group.position.copy(PCB_ON_MOTOR)
+    pcb.group.quaternion.identity()
+  }
   unit.longScrews = motor.stockScrews.map(({ corner }) => {
     const screw = createM3Screw({ shankLengthM: LONG_SCREW_SHANK_M })
     motor.group.add(screw)
     screw.position.copy(getSeatedScrewPosition(corner))
+    if (enclosureTray) screw.position.y = ENCLOSURE_BOLT_SEAT_Y_M
     return screw
   })
   const motorCable = setOutMotorCable({ world })
@@ -145,6 +173,100 @@ function testUnitInstantly(
   unit.motor.group.quaternion.identity()
   unit.motor.rotor.rotation.y = Math.PI * 18
   unit.stage = "tested"
+  unit.nextStepIndex = 0
+}
+
+/** Integrated line: fetch any TPU inserts still on the printers to pack-out. */
+/** The enclosure sets on the P2S and H2S plates were collected: assembly takes them from wherever they are. */
+function collectEnclosuresInstantly(ctx: SimContext): void {
+  const { integrated } = ctx.world
+  if (integrated) integrated.enclosuresOnPlates = []
+}
+
+/** The printed manuals were trimmed, folded, stapled and taken to pack-out, under the ones already there. */
+function finishBookletsInstantly(ctx: SimContext): void {
+  const { integrated } = ctx.world
+  if (!integrated || integrated.bookletsToFinish.length === 0) return
+  for (const sheet of integrated.printedBookletSheets) sheet.removeFromParent()
+  integrated.booklets.unshift(...integrated.bookletsToFinish)
+  integrated.printedBookletSheets = []
+  integrated.bookletsToFinish = []
+  restackBooklets({
+    booklets: integrated.booklets,
+    bench: ctx.world.tables.pack_out_bench,
+  })
+}
+
+function stackAllInsertsInstantly(ctx: SimContext): void {
+  const { integrated } = ctx.world
+  if (!integrated) return
+  for (const state of integrated.tpuInserts)
+    if (state.printer)
+      stackInsertAtPackOut({ state, bench: ctx.world.tables.pack_out_bench })
+}
+
+/**
+ * Integrated line: pack one motor into its order's box. The first motor of
+ * an order seats the lower cradle; the last closes the box with the upper,
+ * the booklet and the box label, and puts it in the tote.
+ */
+function packIntoOrderInstantly(
+  params: { unitIndex: number },
+  ctx: SimContext,
+): void {
+  const { world } = ctx
+  const { integrated } = world
+  if (!integrated) return
+  const unit = world.units[params.unitIndex]
+  const placement = getUnitInOrder(params.unitIndex)
+  const { insert } = integrated.tpuInserts[placement.orderIndex]
+  const { box } = unit
+  const floorM = WHITE_MAILER_BOX.boardThicknessM
+  if (placement.isFirstInOrder) {
+    box.group.add(insert.lower)
+    insert.lower.position.set(0, floorM, 0)
+    insert.lower.quaternion.identity()
+  }
+  const sticker = takeNextFromSheets(integrated.lidStickerSheets)
+  if (sticker && unit.enclosureCover) {
+    unit.enclosureCover.group.add(sticker)
+    sticker.position.copy(unit.enclosureCover.stickerSpot.position)
+    sticker.quaternion.identity()
+    unit.lidSticker = sticker
+  }
+  releaseSlot({ container: world.readyRack, unitIndex: params.unitIndex })
+  const spot = insert.motorSpots[placement.positionInOrder]
+  insert.lower.add(unit.motor.group)
+  unit.motor.group.position.copy(spot.position)
+  unit.motor.group.quaternion.copy(spot.quaternion)
+  if (placement.isLastInOrder) {
+    box.group.add(insert.upper)
+    insert.upper.position.set(0, floorM + TPU_INSERT.halfHeightM, 0)
+    insert.upper.quaternion.identity()
+    const booklet = integrated.booklets.pop()
+    if (booklet) {
+      box.group.add(booklet)
+      booklet.position.set(0, floorM + 2 * TPU_INSERT.halfHeightM + 0.0004, 0)
+      booklet.quaternion.identity()
+      unit.booklet = booklet
+    }
+    box.lid.rotation.x = 0
+    const label = takeNextLabel(world)
+    if (label) {
+      box.group.add(label)
+      label.position.copy(box.frontLabelSpot.position)
+      label.quaternion.copy(box.frontLabelSpot.quaternion)
+      unit.label = label
+    }
+    const slotIndex = reserveSlot({
+      container: world.packingTote,
+      unitIndex: params.unitIndex,
+    })
+    world.packingTote.group.add(box.group)
+    box.group.position.copy(world.packingTote.slots[slotIndex].position)
+    box.group.quaternion.identity()
+  }
+  unit.stage = "packed"
   unit.nextStepIndex = 0
 }
 
@@ -347,6 +469,7 @@ export function setUpLineAt(
     }
   } else {
     if (depth >= 1) {
+      collectEnclosuresInstantly(ctx)
       for (const unitIndex of unitIndices)
         assembleUnitInstantly({ unitIndex }, ctx)
       moveShuttle({ shuttle: FINISHED_RACK_SHUTTLE, toNextBench: true }, ctx)
@@ -357,8 +480,14 @@ export function setUpLineAt(
       moveShuttle({ shuttle: FINISHED_RACK_SHUTTLE, toNextBench: false }, ctx)
       moveShuttle({ shuttle: READY_RACK_SHUTTLE, toNextBench: true }, ctx)
     }
+    if (depth >= 2) {
+      stackAllInsertsInstantly(ctx)
+      finishBookletsInstantly(ctx)
+    }
     if (depth >= 3) {
-      for (const unitIndex of unitIndices) packUnitInstantly({ unitIndex }, ctx)
+      for (const unitIndex of unitIndices)
+        if (ctx.world.integrated) packIntoOrderInstantly({ unitIndex }, ctx)
+        else packUnitInstantly({ unitIndex }, ctx)
       moveShuttle({ shuttle: READY_RACK_SHUTTLE, toNextBench: false }, ctx)
       moveShuttle({ shuttle: TOTE_SHUTTLE, toNextBench: true }, ctx)
     }

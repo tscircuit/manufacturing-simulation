@@ -2,6 +2,7 @@ import { countUnitsByStage, getNextLineWork } from "lib/job/bench-work"
 import type { ProductLine } from "lib/job/job-plan"
 import { countLabelsAtPackOut } from "lib/job/label-stock"
 import { getLaserStatusText } from "lib/job/laser-steps"
+import { getTpuPrinterStatusText } from "lib/job/tpu-insert-steps"
 import { getStationStandPose } from "lib/layout/get-station-stand-pose"
 import { TABLE_PLACEMENTS, type TableId } from "lib/layout/station-layout"
 import { BAMBU_PRINTERS, type BambuPrinter } from "lib/models/bambu-printer"
@@ -23,6 +24,7 @@ import {
   type GameActionKind,
   ManufacturingSimulation,
 } from "lib/simulation/manufacturing-simulation"
+import { getScenarioRows } from "lib/simulation/scenario-list"
 import type { ScenarioId } from "lib/simulation/scenarios"
 import type { CameraHint, SimulationMode } from "lib/simulation/sim-context"
 import { addSceneLighting } from "lib/viewer/add-scene-lighting"
@@ -359,6 +361,18 @@ export class ViewerRuntime {
     this.emitHud()
   }
 
+  /** Stop the running scenario where it is. */
+  stopScenario(): void {
+    this.simulation.stopScenario()
+    this.emitHud()
+  }
+
+  /** Unpause, or go back to the work set aside most recently. */
+  carryOn(): void {
+    this.simulation.carryOn()
+    this.emitHud()
+  }
+
   runGameAction(actionKind: GameActionKind): void {
     this.simulation.runGameAction(actionKind)
     this.emitHud()
@@ -513,8 +527,14 @@ export class ViewerRuntime {
 
   /** A floating sign over each 3D printer with its plate status or print progress. */
   private updatePrinterSigns(world: ManufacturingWorld): void {
-    for (const [index, printer] of world.printers.entries()) {
-      const text = getPrinterStatusText(printer)
+    // The integrated line's P1S sits on its own bench, outside the printer list.
+    const printers = world.integrated
+      ? [...world.printers, world.integrated.tpuPrinter]
+      : world.printers
+    for (const [index, printer] of printers.entries()) {
+      const text =
+        getTpuPrinterStatusText(printer, this.simulation.ctx) ??
+        getPrinterStatusText(printer)
       const sign = this.printerSigns[index]
       if (sign?.text === text) continue
       if (sign) {
@@ -529,7 +549,7 @@ export class ViewerRuntime {
     }
     const laser = world.uvLaser
     if (!laser) return
-    const laserIndex = world.printers.length
+    const laserIndex = printers.length
     const text = getLaserStatusText(laser)
     const sign = this.printerSigns[laserIndex]
     if (sign?.text === text) return
@@ -654,7 +674,9 @@ export class ViewerRuntime {
     const standingOn = getEquipmentPadAtOperator(ctx)
     for (const { pad, mesh } of this.equipmentPads) {
       mesh.visible =
-        ctx.mode === "game" && Boolean(ctx.tableLayout[pad.tableId])
+        ctx.mode === "game" &&
+        Boolean(ctx.tableLayout[pad.tableId]) &&
+        (pad.id !== "booklet_printer" || Boolean(ctx.world.integrated))
       if (!mesh.visible) continue
       const hasJob = getPadJob(pad, ctx) !== null
       const isStandingOn = standingOn === pad
@@ -733,6 +755,7 @@ export class ViewerRuntime {
       walkingSeconds: Math.max(0, progress.cycleSeconds - stepSeconds),
       cycleSeconds: progress.cycleSeconds,
       benchPromptLabel:
+        actions.resumeHereLabel ??
         (actions.sideJobAction &&
           actions.sideJobAction.label.charAt(0).toUpperCase() +
             actions.sideJobAction.label.slice(1)) ??
@@ -746,8 +769,31 @@ export class ViewerRuntime {
       labelsAtPackOut: countLabelsAtPackOut(ctx.world),
       printedLabelSheets: ctx.world.labelPrinter.printedSheets.length,
       spacersInBasket: ctx.world.spacerStock.length,
+      scenarios: getScenarioRows(
+        {
+          runningScenarioId: this.simulation.runningScenarioId,
+          stoppedScenarioIds: this.simulation.stoppedScenarioIds,
+        },
+        ctx,
+      ),
+      heldWork: this.simulation.heldWorkLabels,
+      isWorking: this.simulation.isTaskRunning && !this.simulation.isTaskPaused,
       printerLines: [
-        ...ctx.world.printers.map((printer) => getPrinterStatusText(printer)),
+        ...[
+          ...ctx.world.printers,
+          ...(ctx.world.integrated ? [ctx.world.integrated.tpuPrinter] : []),
+        ].map(
+          (printer) =>
+            getTpuPrinterStatusText(printer, ctx) ??
+            getPrinterStatusText(printer),
+        ),
+        ...(ctx.world.integrated
+          ? [
+              ctx.world.integrated.bookletsToFinish.length > 0
+                ? `Booklet printer: ${ctx.world.integrated.bookletsToFinish.length} manuals printed, to fold`
+                : "Booklet printer: idle",
+            ]
+          : []),
         ...(ctx.world.uvLaser ? [getLaserStatusText(ctx.world.uvLaser)] : []),
       ],
     })

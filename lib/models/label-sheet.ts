@@ -37,6 +37,29 @@ export const LABEL_SHEET = {
   artwork: "kit_label",
 } as const satisfies LabelSheetSpec
 
+/** The integrated motor's 2" x 4" box label, on the same AveneMark sheets. */
+export const MOTOR_LABEL_SHEET = {
+  ...LABEL_SHEET,
+  artwork: "motor_label",
+} as const satisfies LabelSheetSpec
+
+/**
+ * Colour lid stickers for the integrated motor's enclosure, 45.3 mm square,
+ * printed and cut ten to a half-letter sticker sheet (2 columns x 5 rows).
+ */
+export const LID_STICKER_SHEET = {
+  ...LABEL_SHEET,
+  widthM: 4.5 * METERS_PER_INCH,
+  lengthM: 10.5 * METERS_PER_INCH,
+  columnPitchM: 2 * METERS_PER_INCH,
+  rowPitchM: 2 * METERS_PER_INCH,
+  columnCount: 2,
+  rowCount: 5,
+  labelWidthM: 0.0453,
+  labelLengthM: 0.0453,
+  artwork: "lid_sticker",
+} as const satisfies LabelSheetSpec
+
 /**
  * Amazon FNSKU labels as printed from Seller Central: 1" x 2-5/8" address
  * labels, 30 to a US Letter sheet (3 columns x 10 rows).

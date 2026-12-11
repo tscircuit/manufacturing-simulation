@@ -9,6 +9,12 @@ const BARE_UNIT_STAGE_LABELS: Partial<Record<UnitStage, string>> = {
   packed: "Bagged",
 }
 
+/** The integrated line's motors are labelled for FedEx rather than put in a carton. */
+const INTEGRATED_STAGE_LABELS: Partial<Record<UnitStage, string>> = {
+  packed: "In a box",
+  in_carton: "FedEx labelled",
+}
+
 const STAGE_LABELS: Record<UnitStage, string> = {
   raw: "To assemble",
   assembled: "Assembled",
@@ -68,7 +74,9 @@ export function CycleTimingPanel(props: {
                 <span key={stage} className="stage-cell">
                   {hud.productLine === "bagged"
                     ? (BARE_UNIT_STAGE_LABELS[stage] ?? STAGE_LABELS[stage])
-                    : STAGE_LABELS[stage]}{" "}
+                    : hud.productLine === "integrated"
+                      ? (INTEGRATED_STAGE_LABELS[stage] ?? STAGE_LABELS[stage])
+                      : STAGE_LABELS[stage]}{" "}
                   <b>{count}</b>
                 </span>
               ))}

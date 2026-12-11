@@ -1,8 +1,10 @@
 import type { ProductLine } from "lib/job/job-plan"
+import { getUnitInOrder, SHIFT_MOTOR_COUNT } from "lib/job/shopify-orders"
 import { MOTOR_IN_CRADLE_POSITION } from "lib/job/unit-poses"
 import {
   BARE_UNIT_TABLE_LAYOUT,
   BATCH_SIZE,
+  INTEGRATED_TABLE_LAYOUT,
   KIT_TABLE_LAYOUT,
   STATIONS,
   type Station,
@@ -37,7 +39,9 @@ import {
   LABEL_SHEET,
   type LabelSheet,
   type LabelSheetSpec,
+  MOTOR_LABEL_SHEET,
 } from "lib/models/label-sheet"
+import type { EnclosureCover } from "lib/models/motor-enclosure"
 import {
   createMotorFoamStand,
   createMotorRack,
@@ -116,6 +120,11 @@ import {
   SCREWDRIVER_REST_QUATERNION,
   SHIP_READY_BENCH_SPOTS,
 } from "lib/world/bench-spots"
+import {
+  type IntegratedBenches,
+  setUpIntegratedAssembly,
+  setUpIntegratedPacking,
+} from "lib/world/integrated-benches"
 import { Group, type Object3D, Vector3 } from "three"
 
 /** Pre-crimped JST-PH cable between the motor and the PCB. */
@@ -164,6 +173,13 @@ export interface AssemblyUnit {
   label: Group | null
   /** Full kit: the 2" x 1" thermal UPC sticker on the bottom corner of the box. */
   upcLabel: Group | null
+  /** Integrated motor: the enclosure tray and cover on its back, and the lid sticker. */
+  enclosureTray: Group | null
+  enclosureCover: EnclosureCover | null
+  lidSticker: Group | null
+  /** Integrated motor, last unit of each order: the box's booklet and FedEx label. */
+  booklet: Group | null
+  shippingLabel: Group | null
   /** Bare-unit line: the ESD bag it ships in, and the FNSKU label on the bag. */
   bag: EsdBag | null
   fnskuLabel: Group | null
@@ -253,6 +269,8 @@ export interface ManufacturingWorld {
   carriedTub: Group | null
   tubSpacers: Group[]
   labelPrinter: LabelPrinterState
+  /** Integrated-motor line only: order boxes, TPU inserts, booklets, stickers and FedEx. */
+  integrated: IntegratedBenches | null
   /** Full kit only: the box laser and the UPC sticker printer. */
   uvLaser: UvLaserState | null
   thermalPrinter: ThermalPrinterState | null
@@ -920,6 +938,34 @@ function addThermalPrinter(table: Group): ThermalPrinterState {
   return { printer, roll }
 }
 
+/**
+ * Pack-out for integrated motors: the box labels (AveneMark sheets with the
+ * motor label) and the tote. Order boxes, inserts, booklets and lid stickers
+ * are set out by setUpIntegratedPacking.
+ */
+function populateIntegratedPackOutBench(table: Group) {
+  const spots = PACK_OUT_BENCH_SPOTS
+  const labelSheets: LabelSheet[] = []
+  for (let level = 0; level < LABEL_SHEET_COUNT; level++) {
+    const sheet = createLabelSheet(MOTOR_LABEL_SHEET)
+    sheet.group.position.copy(spots.labelSheets)
+    sheet.group.position.y += (LABEL_SHEET_COUNT - 1 - level) * 0.0006
+    table.add(sheet.group)
+    labelSheets.push(sheet)
+  }
+  for (const sheet of labelSheets) sheet.labels.reverse()
+  const packingTote = createPackingTote()
+  packingTote.group.position.copy(spots.tote)
+  table.add(packingTote.group)
+  return {
+    ...createUnusedKitParts(),
+    labelSheets,
+    packingTote,
+    bags: [],
+    fnskuSheets: [],
+  }
+}
+
 function populatePrinterBench(table: Group) {
   const spots = PRINTER_BENCH_SPOTS
   const p2s = createBambuPrinter("P2S")
@@ -966,8 +1012,13 @@ export function createWorld(
 ): ManufacturingWorld {
   const productLine = params.productLine ?? "kit"
   const isBagged = productLine === "bagged"
+  const isIntegrated = productLine === "integrated"
   const root = new Group()
-  const layout = isBagged ? BARE_UNIT_TABLE_LAYOUT : KIT_TABLE_LAYOUT
+  const layout = isBagged
+    ? BARE_UNIT_TABLE_LAYOUT
+    : isIntegrated
+      ? INTEGRATED_TABLE_LAYOUT
+      : KIT_TABLE_LAYOUT
   const tableIds = Object.keys(TABLE_PLACEMENTS) as TableId[]
   const tables = Object.fromEntries(
     tableIds.map((tableId) => [
@@ -979,6 +1030,13 @@ export function createWorld(
   // built but left off the floor.
   for (const tableId of tableIds) if (layout[tableId]) root.add(tables[tableId])
   const assemblyBench = populateAssemblyBench(tables.assembly_bench, isBagged)
+  const enclosures = isIntegrated
+    ? setUpIntegratedAssembly({
+        table: tables.assembly_bench,
+        spacerBasket: assemblyBench.spacerBasket,
+        spacerStock: assemblyBench.spacerStock,
+      })
+    : []
   const qcBench = populateQcBench(tables.qc_bench)
   const testFixture = isBagged ? addQcTestMotor(tables.qc_bench) : null
   const bareUnitTrays = isBagged
@@ -991,26 +1049,45 @@ export function createWorld(
     : null
   const packOutBench = isBagged
     ? populateBaggingBench(tables.pack_out_bench)
-    : {
-        ...populatePackOutBench(tables.pack_out_bench),
-        bags: [],
-        fnskuSheets: [],
-      }
+    : isIntegrated
+      ? populateIntegratedPackOutBench(tables.pack_out_bench)
+      : {
+          ...populatePackOutBench(tables.pack_out_bench),
+          bags: [],
+          fnskuSheets: [],
+        }
   const carton = populateShipReadyBench(
     tables.ship_ready_bench,
     isBagged ? BAG_SHIPPING_CARTON : SHIPPING_CARTON,
   )
+  // Orders ship in their own boxes: no Amazon carton on the bench.
+  if (isIntegrated) carton.group.removeFromParent()
   const printerBench = populatePrinterBench(tables.printer_bench)
-  const labelPrinter = populateLabelBench(tables.label_bench)
-  const uvLaser = isBagged
-    ? null
-    : populateLaserBench({
-        table: tables.laser_bench,
-        boxes: packOutBench.boxes,
+  if (isIntegrated)
+    for (const printer of printerBench.printers) {
+      for (const spacer of printer.plateSpacers) spacer.removeFromParent()
+      printer.plateSpacers.length = 0
+    }
+  const integrated = isIntegrated
+    ? setUpIntegratedPacking({
+        packOutBench: tables.pack_out_bench,
+        shipReadyBench: tables.ship_ready_bench,
+        labelBench: tables.label_bench,
+        tpuBench: tables.tpu_bench,
+        enclosurePrinters: printerBench.printers,
+        enclosures,
       })
-  const thermalPrinter = isBagged
-    ? null
-    : addThermalPrinter(tables.pack_out_bench)
+    : null
+  const labelPrinter = populateLabelBench(tables.label_bench)
+  const uvLaser =
+    isBagged || isIntegrated
+      ? null
+      : populateLaserBench({
+          table: tables.laser_bench,
+          boxes: packOutBench.boxes,
+        })
+  const thermalPrinter =
+    isBagged || isIntegrated ? null : addThermalPrinter(tables.pack_out_bench)
   const cartonLabel = createCartonLabel()
   cartonLabel.group.visible = false
   labelPrinter.group.add(cartonLabel.group)
@@ -1027,7 +1104,11 @@ export function createWorld(
       spacer: null,
       longScrews: [],
       motorCable: null,
-      box: packOutBench.boxes[unitIndex],
+      // Integrated motors share their order's box.
+      box:
+        integrated && unitIndex < SHIFT_MOTOR_COUNT
+          ? integrated.orderBoxes[getUnitInOrder(unitIndex).orderIndex]
+          : packOutBench.boxes[unitIndex],
       usbCables: [
         packOutBench.coils[unitIndex * 2],
         packOutBench.coils[unitIndex * 2 + 1],
@@ -1039,6 +1120,11 @@ export function createWorld(
       fnskuLabel: null,
       kit: null,
       screwPouch: null,
+      enclosureTray: enclosures[unitIndex]?.tray ?? null,
+      enclosureCover: enclosures[unitIndex]?.cover ?? null,
+      lidSticker: null,
+      booklet: null,
+      shippingLabel: null,
     })
     assemblyBench.motorFoamStand.occupants[unitIndex] = unitIndex
     if (bareUnitTrays) bareUnitTrays.untested.occupants[unitIndex] = unitIndex
@@ -1093,6 +1179,7 @@ export function createWorld(
     labelPrinter,
     uvLaser,
     thermalPrinter,
+    integrated,
     cables,
   }
 }
