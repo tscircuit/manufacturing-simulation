@@ -21,6 +21,7 @@ const MODE_HELP: Record<SimulationMode, string> = {
 const SPEED_OPTIONS = [0.5, 1, 2, 4, 8, 16]
 
 export function ControlPanel(props: {
+  robotLoading?: boolean
   detailsRef: Ref<HTMLDetailsElement>
   mode: SimulationMode
   productLine: ProductLine
@@ -54,34 +55,46 @@ export function ControlPanel(props: {
           <span>
             <span className="eyebrow">2325 · Unit 322</span>
             <br />
-            {props.productLine === "bagged"
-              ? "Bare unit, bagged"
-              : props.productLine === "integrated"
-                ? "Integrated motor, Shopify orders"
-                : "Line simulation"}
+            {props.robotLoading
+              ? "Integrated motor + mobile robot"
+              : props.productLine === "bagged"
+                ? "Bare unit, bagged"
+                : props.productLine === "integrated"
+                  ? "Integrated motor, Shopify orders"
+                  : "Line simulation"}
           </span>
         </summary>
         <div className="body">
-          <div className="grp">
-            <span className="eyebrow">Mode</span>
-            <div className="seg">
-              <button
-                type="button"
-                aria-pressed={props.mode === "simulation"}
-                onClick={() => props.onModeChange("simulation")}
-              >
-                Sim
-              </button>
-              <button
-                type="button"
-                aria-pressed={props.mode === "game"}
-                onClick={() => props.onModeChange("game")}
-              >
-                Play
-              </button>
-            </div>
-          </div>
-          <p className="muted help">{MODE_HELP[props.mode]}</p>
+          {props.robotLoading ? (
+            <p className="muted help">
+              The robot loads the complete motor into a prepared box. Open box,
+              lower TPU cradle and motor nest are set up before the run. No
+              human actions during loading.
+            </p>
+          ) : (
+            <>
+              <div className="grp">
+                <span className="eyebrow">Mode</span>
+                <div className="seg">
+                  <button
+                    type="button"
+                    aria-pressed={props.mode === "simulation"}
+                    onClick={() => props.onModeChange("simulation")}
+                  >
+                    Sim
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={props.mode === "game"}
+                    onClick={() => props.onModeChange("game")}
+                  >
+                    Play
+                  </button>
+                </div>
+              </div>
+              <p className="muted help">{MODE_HELP[props.mode]}</p>
+            </>
+          )}
           {props.productLine === "integrated" ? (
             <div className="grp stack">
               <span className="eyebrow">Shopify queue</span>
@@ -169,22 +182,24 @@ export function ControlPanel(props: {
               </button>
             </div>
           )}
-          <div className="grp stack">
-            <span className="eyebrow">Equipment</span>
-            <div className="row">
-              <button type="button" onClick={props.onPrintsReady}>
-                3D prints are ready
-              </button>
-              <button type="button" onClick={props.onLabelsPrinted}>
-                Labels printed
-              </button>
-              {props.productLine === "kit" && (
-                <button type="button" onClick={props.onEngravingDone}>
-                  Engraving done
+          {!props.robotLoading && (
+            <div className="grp stack">
+              <span className="eyebrow">Equipment</span>
+              <div className="row">
+                <button type="button" onClick={props.onPrintsReady}>
+                  3D prints are ready
                 </button>
-              )}
+                <button type="button" onClick={props.onLabelsPrinted}>
+                  Labels printed
+                </button>
+                {props.productLine === "kit" && (
+                  <button type="button" onClick={props.onEngravingDone}>
+                    Engraving done
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          )}
           <div className="grp">
             <span className="eyebrow">Clock</span>
             <div className="row">

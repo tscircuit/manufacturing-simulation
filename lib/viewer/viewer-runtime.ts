@@ -1,3 +1,5 @@
+import { MotorLoadingSimulation } from "lib/robot-assistance/motor-loading"
+import { makeRobot } from "lib/robot-assistance/robot-model"
 import { countUnitsByStage, getNextLineWork } from "lib/job/bench-work"
 import type { ProductLine } from "lib/job/job-plan"
 import { countLabelsAtPackOut } from "lib/job/label-stock"
@@ -65,6 +67,7 @@ import {
   type Texture,
   TextureLoader,
   WebGLRenderer,
+  Vector3,
 } from "three"
 
 const MAX_FRAME_SECONDS = 0.05
@@ -127,6 +130,9 @@ function readThemeToken(params: {
  * The React component creates one on mount and disposes it on unmount.
  */
 export class ViewerRuntime {
+  readonly robot: MotorLoadingSimulation | null = null
+  private robotModel: ReturnType<typeof makeRobot> | null = null
+  private previousRobotPhase = ""
   readonly simulation: ManufacturingSimulation
   private readonly renderer: WebGLRenderer
   private readonly camera = new PerspectiveCamera(42, 1, 0.02, 80)
@@ -188,6 +194,7 @@ export class ViewerRuntime {
       themeElement: HTMLElement
       onHudChange: (hud: HudSnapshot) => void
       /** The full kit line (default) or the bare-unit bag line. */
+      robotAssistance?: boolean
       productLine?: ProductLine
     },
   ) {
@@ -231,7 +238,21 @@ export class ViewerRuntime {
     // Open in game mode with one motor, standing at the assembly bench: press E to build it.
     this.simulation.setJobUnitCount(1)
     this.simulation.startAt("assembly")
-    this.setMode("game")
+    if (options.robotAssistance) {
+      this.robot = new MotorLoadingSimulation(this.simulation)
+      this.robotModel = makeRobot(this.simulation.ctx.scene)
+      this.robotModel.update(this.robot)
+      this.cameraRig.closeUpFocus = this.robot.focus
+      this.cameraRig.target.copy(this.robot.focus())
+      this.cameraRig.distanceM = 2
+      this.cameraRig.modeDistancesM.follow = 2.5
+      this.cameraRig.modeDistancesM.close_up = 1.1
+      this.cameraRig.aimAt({
+        ccwYawRadians: this.robot.yaw + Math.PI + 0.65,
+        pitchRadians: 0.7,
+      })
+      this.setCameraMode("follow")
+    } else this.setMode("game")
     // `?inspect` exposes the runtime for debugging and automated checks.
     if (new URLSearchParams(window.location.search).has("inspect")) {
       window.manufacturingViewer = this
@@ -265,10 +286,17 @@ export class ViewerRuntime {
     this.carrierLabelTexture?.dispose()
     for (const texture of Object.values(this.qcScreenTextures))
       texture.dispose()
+    this.robot?.dispose()
     this.renderer.dispose()
   }
 
   startScenario(scenarioId: ScenarioId): void {
+    if (this.robot) {
+      this.robot.running = true
+      this.isPaused = false
+      this.emitHud()
+      return
+    }
     this.setMode("simulation")
     this.simulation.startScenario(scenarioId)
     if (scenarioId !== "run_batch" && scenarioId !== "refill_spacers")
@@ -311,6 +339,7 @@ export class ViewerRuntime {
   }
 
   setMode(mode: SimulationMode): void {
+    if (this.robot) return
     this.simulation.setMode(mode)
     if (mode === "game") {
       if (this.cameraRig.mode === "overview") this.setCameraMode("follow")
@@ -320,6 +349,13 @@ export class ViewerRuntime {
   }
 
   reset(): void {
+    if (this.robot) {
+      this.robot.reset()
+      this.robotModel?.update(this.robot)
+      this.isPaused = false
+      this.emitHud()
+      return
+    }
     this.simulation.reset()
     this.closeUpStationKey = null
     this.setCameraMode("follow")
@@ -363,17 +399,28 @@ export class ViewerRuntime {
 
   /** Stop the running scenario where it is. */
   stopScenario(): void {
+    if (this.robot) {
+      this.robot.running = false
+      this.emitHud()
+      return
+    }
     this.simulation.stopScenario()
     this.emitHud()
   }
 
   /** Unpause, or go back to the work set aside most recently. */
   carryOn(): void {
+    if (this.robot) {
+      this.robot.running = true
+      this.emitHud()
+      return
+    }
     this.simulation.carryOn()
     this.emitHud()
   }
 
   runGameAction(actionKind: GameActionKind): void {
+    if (this.robot) return
     this.simulation.runGameAction(actionKind)
     this.emitHud()
   }
@@ -395,14 +442,34 @@ export class ViewerRuntime {
     if (!this.isPaused) {
       const substepCount = Math.max(1, Math.ceil(this.speed))
       for (let substep = 0; substep < substepCount; substep++) {
-        this.simulation.step((realSeconds * this.speed) / substepCount)
+        if (this.robot)
+          this.robot.step((realSeconds * this.speed) / substepCount)
+        else this.simulation.step((realSeconds * this.speed) / substepCount)
       }
     }
-    this.syncCameraHint()
+    if (this.robot) {
+      this.robotModel?.update(this.robot)
+      this.cameraRig.closeUpFocus = this.robot.focus
+      const phase = this.robot.action?.kind ?? "complete"
+      if (phase !== this.previousRobotPhase) {
+        this.previousRobotPhase = phase
+        if (this.isAutoCloseUp) {
+          this.setCameraMode(
+            phase === "drive" || phase === "complete" ? "follow" : "close_up",
+          )
+          this.cameraRig.aimAt({
+            ccwYawRadians: this.robot.yaw + Math.PI + 0.65,
+            pitchRadians: 0.7,
+          })
+        }
+      }
+    } else this.syncCameraHint()
     const { operator } = this.simulation.ctx
     this.cameraRig.update({
       dtSeconds: realSeconds,
-      operatorPosition: operator.position,
+      operatorPosition: this.robot
+        ? new Vector3(...this.robot.position)
+        : operator.position,
       fallbackCloseUpTarget: getPinchWorldPosition(operator.rightHand),
     })
     const obstruction = getOperatorObstruction({
@@ -423,8 +490,14 @@ export class ViewerRuntime {
       isFaded: obstruction === "camera_inside",
       dtSeconds: realSeconds,
     })
-    this.updateStationRing(nowMs)
-    this.updateEquipmentPads(nowMs)
+    if (this.robot) {
+      this.stationRing.visible = false
+      for (const { mesh } of [...this.equipmentPads, ...this.assemblyPads])
+        mesh.visible = false
+    } else {
+      this.updateStationRing(nowMs)
+      this.updateEquipmentPads(nowMs)
+    }
     this.soundPlayer.update({
       ctx: this.simulation.ctx,
       camera: this.camera,
@@ -698,6 +771,18 @@ export class ViewerRuntime {
 
   private emitHud(): void {
     this.previousHudMs = performance.now()
+    if (this.robot) {
+      this.options.onHudChange(
+        this.robot.hud({
+          speed: this.speed,
+          isPaused: this.isPaused,
+          cameraMode: this.cameraRig.mode,
+          isAutoCloseUp: this.isAutoCloseUp,
+          isSoundOn: this.soundPlayer.isOn,
+        }),
+      )
+      return
+    }
     const { ctx } = this.simulation
     const { progress } = ctx
     const actions = this.simulation.getGameActions()

@@ -21,6 +21,7 @@ const CAMERA_CYCLE: CameraMode[] = ["follow", "close_up", "overview"]
 export function ManufacturingSimulationViewer(
   props: {
     /** "kit" (default): the boxed full kit. "bagged": the bare unit in an ESD bag. */
+    robotAssistance?: boolean
     productLine?: ProductLine
   } = {},
 ) {
@@ -46,6 +47,7 @@ export function ManufacturingSimulationViewer(
       themeElement: root,
       onHudChange: setHud,
       productLine,
+      robotAssistance: props.robotAssistance,
     })
     runtimeRef.current = runtime
     setIsCoarsePointer(window.matchMedia("(pointer: coarse)").matches)
@@ -58,7 +60,7 @@ export function ManufacturingSimulationViewer(
       runtime.dispose()
       runtimeRef.current = null
     }
-  }, [productLine])
+  }, [productLine, props.robotAssistance])
 
   // On phones and small windows, start with both panels folded so the floor is visible.
   useEffect(() => {
@@ -114,6 +116,7 @@ export function ManufacturingSimulationViewer(
       {hud && (
         <>
           <ControlPanel
+            robotLoading={hud.robotLoading}
             detailsRef={controlDetailsRef}
             mode={hud.mode}
             productLine={hud.productLine}
