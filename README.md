@@ -206,3 +206,7 @@ Vercel builds the Cosmos export with `bun run build:site` and serves `cosmos-exp
 ```
 /renderer.html?fixtureId=%7B%22path%22%3A%22pages%2Fmanufacturing-simulation.page.tsx%22%7D&locked=true
 ```
+
+## Mobile robot loading
+
+The **robot-assistance** Cosmos entry uses the merged integrated-motor line and its native viewer. It loads one fully assembled motor into a stationary, prepared mailer and TPU cradle. See [the loading scope and mechanical assumptions](docs/robot-motor-loading.md).

@@ -36,7 +36,7 @@ export function CycleTimingPanel(props: {
     <section className="panel timing">
       <details open ref={props.detailsRef} onToggle={props.onToggle}>
         <summary>
-          <span>Batch timing</span>
+          <span>{hud.robotLoading ? "Motor loading" : "Batch timing"}</span>
           <span className="t">{formatSeconds(hud.cycleSeconds)}</span>
         </summary>
         <ol className="rows">
@@ -81,14 +81,18 @@ export function CycleTimingPanel(props: {
                 </span>
               ))}
           </div>
-          <span>Labels at pack-out</span>
-          <span className="t">
-            {hud.labelsAtPackOut}
-            {hud.printedLabelSheets > 0 &&
-              ` +${hud.printedLabelSheets} sheets printed`}
-          </span>
-          <span>Spacers in basket</span>
-          <span className="t">{hud.spacersInBasket}</span>
+          {!hud.robotLoading && (
+            <>
+              <span>Labels at pack-out</span>
+              <span className="t">
+                {hud.labelsAtPackOut}
+                {hud.printedLabelSheets > 0 &&
+                  ` +${hud.printedLabelSheets} sheets printed`}
+              </span>
+              <span>Spacers in basket</span>
+              <span className="t">{hud.spacersInBasket}</span>
+            </>
+          )}
           {hud.printerLines.map((line) => (
             <span key={line} className="printer-line">
               {line}

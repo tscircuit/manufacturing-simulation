@@ -8,6 +8,7 @@ export type StepRowState = "pending" | "active" | "done"
 
 /** Everything the HUD panels render, rebuilt a few times a second. */
 export interface HudSnapshot {
+  robotLoading?: boolean
   mode: SimulationMode
   /** The full kit line or the bare-unit bag line. */
   productLine: ProductLine
