@@ -113,3 +113,136 @@ test("loading duration and outcome are independent of timestep", () => {
     a.unit.motor.group.position.distanceTo(b.unit.motor.group.position),
   ).toBeLessThan(1e-9)
 })
+
+// Geometry checks protect the requested mechanical layout inside the native viewer.
+import { makeRobot } from "lib/robot-assistance/robot-model"
+
+test("the robot has four normally positioned wheels and no ground supports", () => {
+  const s = setup(),
+    model = makeRobot(s.lab.ctx.scene)
+  model.update(s)
+  expect(model.wheels).toHaveLength(4)
+  const contacts = model.wheels.map(({ tire }) => [
+    tire.position.x,
+    tire.position.y - 0.0625,
+    tire.position.z,
+  ])
+  expect(new Set(contacts.map((p) => p[0])).size).toBe(2)
+  expect(new Set(contacts.map((p) => p[2])).size).toBe(2)
+  expect(contacts.every((p) => Math.abs(p[1]) < 1e-9)).toBe(true)
+  s.step(1)
+  model.update(s)
+  for (const { tire } of model.wheels) {
+    const axle = new Vector3(0, 1, 0).applyQuaternion(tire.quaternion)
+    expect(axle.distanceTo(new Vector3(-1, 0, 0))).toBeLessThan(1e-8)
+  }
+  const names: string[] = []
+  model.root.traverse((o) => names.push(o.name))
+  expect(
+    names.some((n) =>
+      /caster|leveling|piston|counterbalance|foot actuator/i.test(n),
+    ),
+  ).toBe(false)
+})
+
+test("the complete arm lowers on the carriage while the rigid tool stays attached", () => {
+  const s = setup(),
+    model = makeRobot(s.lab.ctx.scene)
+  while (s.action?.label !== "Lower to the metal motor body") s.step(0.05)
+  model.update(s)
+  s.lab.ctx.scene.updateMatrixWorld(true)
+  const nodes = [
+    model.shoulder,
+    model.elbow,
+    model.wrist,
+    model.tool,
+    model.camera,
+  ]
+  const before = nodes.map((o) => o.getWorldPosition(new Vector3()))
+  const toolHeight = s.tool[1]
+  const relativeCamera = model.camera.position.clone()
+  while (s.action?.kind !== "grip") s.step(0.05)
+  model.update(s)
+  s.lab.ctx.scene.updateMatrixWorld(true)
+  const delta = s.tool[1] - toolHeight
+  expect(delta).toBeLessThan(-0.08)
+  nodes.forEach((o, i) =>
+    expect(
+      Math.abs(o.getWorldPosition(new Vector3()).y - before[i].y - delta),
+    ).toBeLessThan(1e-8),
+  )
+  expect(model.camera.position.equals(relativeCamera)).toBe(true)
+  expect(model.tool.parent).toBe(model.wrist)
+  expect(model.camera.parent).toBe(model.wrist)
+  expect(
+    Math.abs(model.tool.getWorldPosition(new Vector3()).y - s.tool[1]),
+  ).toBeLessThan(1e-8)
+})
+
+import { Mesh, type Object3D } from "three"
+import { OBB } from "three/examples/jsm/math/OBB.js"
+
+/** Oriented mesh envelopes catch intrusion that point-target IK cannot see. */
+function meshEnvelopes(root: Object3D) {
+  const parts: { mesh: Mesh; local: OBB }[] = []
+  root.traverse((object) => {
+    if (!(object instanceof Mesh)) return
+    if (!object.geometry.boundingBox) object.geometry.computeBoundingBox()
+    const local = new OBB().fromBox3(object.geometry.boundingBox!)
+    // Split a nominal 5 mm clearance margin across the two envelopes.
+    local.halfSize.addScalar(0.0025)
+    parts.push({ mesh: object, local })
+  })
+  return parts
+}
+
+test("hand, camera and connector clear the robot throughout parking and the complete loading motion", () => {
+  const s = setup(),
+    model = makeRobot(s.lab.ctx.scene)
+  const all = meshEnvelopes(model.root)
+  const wristMeshes = new Set(meshEnvelopes(model.wrist).map((p) => p.mesh))
+  // The yaw bearing intentionally joins the second arm. All other hand-side
+  // parts must clear the mast, carriage, shelf and both arm links.
+  const hand = all.filter(
+    (p) => wristMeshes.has(p.mesh) && p.mesh.name !== "Wrist yaw bearing",
+  )
+  const obstacles = all.filter((p) => !wristMeshes.has(p.mesh))
+  for (let frame = 0; frame < 2000; frame++) {
+    model.update(s)
+    model.root.updateWorldMatrix(true, true)
+    const h = hand.map((p) => ({
+      ...p,
+      world: p.local.clone().applyMatrix4(p.mesh.matrixWorld),
+    }))
+    const b = obstacles.map((p) => ({
+      ...p,
+      world: p.local.clone().applyMatrix4(p.mesh.matrixWorld),
+    }))
+    const collisions: string[] = []
+    for (const hp of h)
+      for (const bp of b)
+        if (hp.world.intersectsOBB(bp.world, 1e-9))
+          collisions.push(`${hp.mesh.name} / ${bp.mesh.name}`)
+    expect(
+      collisions,
+      `Robot intrusion at ${s.action?.label ?? "complete"}, t=${s.elapsed.toFixed(3)}`,
+    ).toEqual([])
+    if (s.complete) break
+    s.step(0.025)
+  }
+  expect(s.complete).toBe(true)
+  s.reset()
+  model.update(s)
+  model.root.updateWorldMatrix(true, true)
+  for (const h of hand)
+    for (const b of obstacles)
+      expect(
+        h.local
+          .clone()
+          .applyMatrix4(h.mesh.matrixWorld)
+          .intersectsOBB(
+            b.local.clone().applyMatrix4(b.mesh.matrixWorld),
+            1e-9,
+          ),
+      ).toBe(false)
+})

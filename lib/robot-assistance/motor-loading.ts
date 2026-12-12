@@ -14,10 +14,11 @@ import { Group, Vector3, type Object3D } from "three"
 
 export type Point = [number, number, number]
 export const ARM_LENGTH = 0.18
+export const SHOULDER_FORWARD = 0.19
 export const MAST_LIFT = WORK_TABLE.topHeightM - 0.72
 const TABLE = WORK_TABLE.topHeightM
 const TRAVEL = TABLE + 0.135
-const STOW: Point = [0.105, TRAVEL, 0.05]
+const STOW: Point = [-0.1, TRAVEL, 0.195]
 export function solveArm(x: number, z: number) {
   const r = Math.hypot(x, z)
   if (r > 2 * ARM_LENGTH + 1e-8 || r < 0.012)
@@ -164,8 +165,12 @@ export class MotorLoadingSimulation {
         seconds: 1,
       },
       arm(
+        "Unpark forward of the mast",
+        this.fromRobot([STOW[0], TRAVEL, 0.34], this.dock),
+      ),
+      arm(
         "Swing clear of the column",
-        this.fromRobot([0, TRAVEL, 0.28], this.dock),
+        this.fromRobot([0, TRAVEL, 0.34], this.dock),
       ),
       arm("Move above the motor nest", high(this.sourcePosition)),
       arm("Lower to the metal motor body", this.sourcePosition),
@@ -175,6 +180,10 @@ export class MotorLoadingSimulation {
       arm("Lower the motor into its TPU cradle", this.targetPosition, 2),
       { label: "Release the motor", kind: "release", seconds: 0.8 },
       arm("Withdraw vertically from the box", high(this.targetPosition)),
+      arm(
+        "Align beside the mast",
+        this.fromRobot([STOW[0], TRAVEL, 0.34], this.dock),
+      ),
       arm("Stow the arm", this.fromRobot(STOW, this.dock)),
       {
         label: "Back away; motor loading complete",
@@ -241,7 +250,7 @@ export class MotorLoadingSimulation {
       dz = target[2] - this.position[2]
     solveArm(
       dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw),
-      dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw) - 0.14,
+      dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw) - SHOULDER_FORWARD,
     )
     if (target[1] < TABLE + 0.025 - 1e-8 || target[1] > TABLE + 0.17 + 1e-8)
       throw new Error("Target outside vertical stroke")
