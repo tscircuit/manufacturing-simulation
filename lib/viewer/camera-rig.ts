@@ -105,9 +105,15 @@ export class CameraRig {
 
   pan(params: { dxPx: number; dyPx: number }): void {
     const metersPerPx = this.distanceM * 0.0016
-    this.panOffset.x -= Math.cos(this.ccwYawRadians) * params.dxPx * metersPerPx
-    this.panOffset.z += Math.sin(this.ccwYawRadians) * params.dxPx * metersPerPx
-    this.panOffset.y += params.dyPx * metersPerPx
+    const cosYaw = Math.cos(this.ccwYawRadians)
+    const sinYaw = Math.sin(this.ccwYawRadians)
+    const cosPitch = Math.cos(this.pitchRadians)
+    const sinPitch = Math.sin(this.pitchRadians)
+    const dxM = params.dxPx * metersPerPx
+    const dyM = params.dyPx * metersPerPx
+    this.panOffset.x += -cosYaw * dxM - sinPitch * sinYaw * dyM
+    this.panOffset.y += cosPitch * dyM
+    this.panOffset.z += sinYaw * dxM - sinPitch * cosYaw * dyM
   }
 
   zoom(factor: number): void {

@@ -54,3 +54,79 @@ test("dragging to orbit takes over from a turn in progress", () => {
   stepAndMeasure({ rig, camera, seconds: 1 })
   expect(rig.ccwYawRadians).toBe(yaw)
 })
+
+function projectToViewportPx(params: {
+  point: Vector3
+  camera: PerspectiveCamera
+  widthPx: number
+  heightPx: number
+}): { x: number; y: number } {
+  const ndc = params.point.clone().project(params.camera)
+  return {
+    x: ((ndc.x + 1) / 2) * params.widthPx,
+    y: ((1 - ndc.y) / 2) * params.heightPx,
+  }
+}
+
+test("panning moves in the camera view plane at pitched and top-down angles", () => {
+  const widthPx = 1600
+  const heightPx = 900
+
+  for (const [yaw, pitch] of [
+    [Math.PI / 2, 0.95],
+    [0.7, 1.52],
+  ] as const) {
+    const camera = new PerspectiveCamera(42, widthPx / heightPx, 0.02, 80)
+    const rig = new CameraRig(camera)
+    rig.setMode({ mode: "overview", isLandscape: true })
+    stepAndMeasure({ rig, camera, seconds: 5 })
+    rig.orbit({ dxPx: 0, dyPx: 0 })
+    rig.ccwYawRadians = yaw
+    rig.pitchRadians = pitch
+    stepAndMeasure({ rig, camera, seconds: 5 })
+    camera.updateMatrixWorld(true)
+
+    const landmark = rig.target.clone()
+    const px0 = projectToViewportPx({
+      point: landmark,
+      camera,
+      widthPx,
+      heightPx,
+    })
+
+    // Horizontal pan establishes the expected screen-plane sensitivity in pixels.
+    rig.panOffset.set(0, 0, 0)
+    rig.pan({ dxPx: 100, dyPx: 0 })
+    stepAndMeasure({ rig, camera, seconds: 5 })
+    camera.updateMatrixWorld(true)
+    const pxDx = projectToViewportPx({
+      point: landmark,
+      camera,
+      widthPx,
+      heightPx,
+    })
+    const dxScreenPx = pxDx.x - px0.x
+    expect(dxScreenPx).toBeGreaterThan(150)
+    expect(Math.abs(pxDx.y - px0.y)).toBeLessThan(0.01)
+
+    // Vertical pan must stay orthogonal to the view ray and shift equally on screen.
+    rig.panOffset.set(0, 0, 0)
+    stepAndMeasure({ rig, camera, seconds: 5 })
+    camera.updateMatrixWorld(true)
+    const forward = new Vector3()
+    camera.getWorldDirection(forward)
+    rig.pan({ dxPx: 0, dyPx: 100 })
+    expect(Math.abs(rig.panOffset.dot(forward))).toBeLessThan(1e-9)
+
+    stepAndMeasure({ rig, camera, seconds: 5 })
+    camera.updateMatrixWorld(true)
+    const pxDy = projectToViewportPx({
+      point: landmark,
+      camera,
+      widthPx,
+      heightPx,
+    })
+    expect(pxDy.y - px0.y).toBeCloseTo(dxScreenPx, 1)
+    expect(Math.abs(pxDy.x - px0.x)).toBeLessThan(0.01)
+  }
+})
