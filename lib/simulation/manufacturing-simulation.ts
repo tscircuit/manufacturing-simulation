@@ -285,6 +285,7 @@ export class ManufacturingSimulation {
       unitCount: this.unitCount,
       jobPlan: ctx.jobPlan,
     })
+    this.setMode(ctx.mode)
     ctx.cameraHint = null
     ctx.soundCues.length = 0
     resetOperator({
