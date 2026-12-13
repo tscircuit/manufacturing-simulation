@@ -207,6 +207,14 @@ Vercel builds the Cosmos export with `bun run build:site` and serves `cosmos-exp
 /renderer.html?fixtureId=%7B%22path%22%3A%22pages%2Fmanufacturing-simulation.page.tsx%22%7D&locked=true
 ```
 
-## Mobile robot loading
+## Mobile robot order fulfillment
 
-The **robot-assistance** Cosmos entry uses the merged integrated-motor line and its native viewer. It loads one fully assembled motor into a stationary, prepared mailer and TPU cradle. See [the loading scope and mechanical assumptions](docs/robot-motor-loading.md).
+The native Robot assistance page collects 1–3 colour-matched completed motors,
+picks loose open cartons with 200 mm padded jaws, packs the matching TPU pair and
+places the finished boxes directly on the handoff bench. A single-level mast-bolted carrying deck
+carries each box between tables. The three-order run keeps the original scene
+and HUD, one dock per work area and low clearance-based motor lifts.
+
+See [robot-order-build.md](docs/robot-order-build.md) for the 2020 frame schedule,
+direct-grip dimensions and physical validation limits. Printable fit coupons:
+[fit-parts.scad](cad/robot/fit-parts.scad).

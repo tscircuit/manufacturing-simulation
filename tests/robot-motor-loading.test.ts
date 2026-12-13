@@ -173,7 +173,7 @@ test("the complete arm lowers on the carriage while the rigid tool stays attache
   )
   expect(model.camera.position.equals(relativeCamera)).toBe(true)
   expect(model.tool.parent).toBe(model.wrist)
-  expect(model.camera.parent).toBe(model.wrist)
+  expect(model.camera.parent).toBe(model.cameraMount)
   expect(
     Math.abs(model.tool.getWorldPosition(new Vector3()).y - s.tool[1]),
   ).toBeLessThan(1e-8)
@@ -199,8 +199,12 @@ function meshEnvelopes(root: Object3D) {
 test("hand, camera and connector clear the robot throughout parking and the complete loading motion", () => {
   const s = setup(),
     model = makeRobot(s.lab.ctx.scene)
-  const all = meshEnvelopes(model.root)
-  const wristMeshes = new Set(meshEnvelopes(model.wrist).map((p) => p.mesh))
+  const all = [...meshEnvelopes(model.root), ...meshEnvelopes(s.platform.root)]
+  const wristMeshes = new Set(
+    [...meshEnvelopes(model.wrist), ...meshEnvelopes(model.cameraMount)].map(
+      (p) => p.mesh,
+    ),
+  )
   // The yaw bearing intentionally joins the second arm. All other hand-side
   // parts must clear the mast, carriage, shelf and both arm links.
   const hand = all.filter(
@@ -210,6 +214,7 @@ test("hand, camera and connector clear the robot throughout parking and the comp
   for (let frame = 0; frame < 2000; frame++) {
     model.update(s)
     model.root.updateWorldMatrix(true, true)
+    s.platform.root.updateWorldMatrix(true, true)
     const h = hand.map((p) => ({
       ...p,
       world: p.local.clone().applyMatrix4(p.mesh.matrixWorld),
@@ -245,4 +250,103 @@ test("hand, camera and connector clear the robot throughout parking and the comp
             1e-9,
           ),
       ).toBe(false)
+})
+
+test("the motor is placed on the onboard platform and stays fixed to it while driving", () => {
+  const s = new MotorLoadingSimulation(
+    new ManufacturingSimulation({ productLine: "integrated" }),
+    "carry",
+  )
+  while (!(s.onPlatform && s.action?.kind === "drive")) s.step(0.025)
+  expect(s.platformRetained).toBe(true)
+  expect(s.held).toBeNull()
+  expect(s.unit.motor.group.parent).toBe(s.platform.seat)
+  const local = s.unit.motor.group.position.clone()
+  const before = s.unit.motor.group.getWorldPosition(new Vector3()),
+    base = new Vector3(...s.position)
+  run(s)
+  const after = s.unit.motor.group.getWorldPosition(new Vector3())
+  const motion = new Vector3(...s.position).sub(base)
+  expect(s.complete).toBe(true)
+  expect(s.loaded).toBe(false)
+  expect(s.onPlatform).toBe(true)
+  expect(s.unit.motor.group.position.equals(local)).toBe(true)
+  expect(after.clone().sub(before).distanceTo(motion)).toBeLessThan(1e-8)
+  expect(motion.length()).toBeGreaterThan(0.54)
+  expect(s.humanSeconds).toBe(0)
+})
+
+test("platform retention must be confirmed before the loaded robot drives", () => {
+  const s = new MotorLoadingSimulation(
+    new ManufacturingSimulation({ productLine: "integrated" }),
+    "carry",
+  )
+  s.platform.keepers[0].visible = false
+  run(s)
+  expect(s.fault).toContain("retention")
+  expect(s.action?.kind).toBe("check-retention")
+  expect(s.position).toEqual(s.dock)
+  s.reset()
+  while (!(s.onPlatform && s.action?.kind === "drive")) s.step(0.025)
+  s.platformRetained = false
+  expect(() => s.step(0.01)).toThrow("Verify platform retention")
+})
+
+test("switching transport and box loading resets payload ownership and keeps both tasks usable", () => {
+  const s = new MotorLoadingSimulation(
+    new ManufacturingSimulation({ productLine: "integrated" }),
+    "carry",
+  )
+  run(s)
+  s.selectScenario("packing")
+  expect(s.onPlatform).toBe(false)
+  expect(s.unit.motor.group.parent).toBe(s.lab.ctx.world.root)
+  run(s)
+  expect(s.complete && s.loaded).toBe(true)
+  expect(s.unit.motor.group.parent).toBe(s.insert.lower)
+  s.selectScenario("carry")
+  run(s)
+  expect(s.complete && s.onPlatform && s.platformRetained).toBe(true)
+})
+
+test("the hand clears the carrying shelf and its retaining nest during the transport cycle", () => {
+  const s = new MotorLoadingSimulation(
+      new ManufacturingSimulation({ productLine: "integrated" }),
+      "carry",
+    ),
+    model = makeRobot(s.lab.ctx.scene)
+  const all = [...meshEnvelopes(model.root), ...meshEnvelopes(s.platform.root)]
+  const wristMeshes = new Set(
+    [...meshEnvelopes(model.wrist), ...meshEnvelopes(model.cameraMount)].map(
+      (p) => p.mesh,
+    ),
+  )
+  const hand = all.filter(
+    (p) => wristMeshes.has(p.mesh) && p.mesh.name !== "Wrist yaw bearing",
+  )
+  const obstacles = all.filter((p) => !wristMeshes.has(p.mesh))
+  for (let frame = 0; frame < 2500; frame++) {
+    model.update(s)
+    s.lab.ctx.scene.updateMatrixWorld(true)
+    const h = hand.map((p) => ({
+      ...p,
+      world: p.local.clone().applyMatrix4(p.mesh.matrixWorld),
+    }))
+    const b = obstacles.map((p) => ({
+      ...p,
+      world: p.local.clone().applyMatrix4(p.mesh.matrixWorld),
+    }))
+    const collisions: string[] = []
+    for (const hp of h)
+      for (const bp of b)
+        if (hp.world.intersectsOBB(bp.world, 1e-9))
+          collisions.push(`${hp.mesh.name} / ${bp.mesh.name}`)
+    expect(
+      collisions,
+      `Transport intrusion at ${s.action?.label ?? "complete"}, t=${s.elapsed.toFixed(3)}`,
+    ).toEqual([])
+    if (s.complete) break
+    s.step(0.025)
+  }
+  expect(s.complete).toBe(true)
 })

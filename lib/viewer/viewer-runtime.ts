@@ -1,4 +1,4 @@
-import { MotorLoadingSimulation } from "lib/robot-assistance/motor-loading"
+import { OrderFulfillmentSimulation } from "lib/robot-assistance/order-fulfillment"
 import { makeRobot } from "lib/robot-assistance/robot-model"
 import { countUnitsByStage, getNextLineWork } from "lib/job/bench-work"
 import type { ProductLine } from "lib/job/job-plan"
@@ -130,7 +130,7 @@ function readThemeToken(params: {
  * The React component creates one on mount and disposes it on unmount.
  */
 export class ViewerRuntime {
-  readonly robot: MotorLoadingSimulation | null = null
+  readonly robot: OrderFulfillmentSimulation | null = null
   private robotModel: ReturnType<typeof makeRobot> | null = null
   private previousRobotPhase = ""
   readonly simulation: ManufacturingSimulation
@@ -239,7 +239,7 @@ export class ViewerRuntime {
     this.simulation.setJobUnitCount(1)
     this.simulation.startAt("assembly")
     if (options.robotAssistance) {
-      this.robot = new MotorLoadingSimulation(this.simulation)
+      this.robot = new OrderFulfillmentSimulation(this.simulation)
       this.robotModel = makeRobot(this.simulation.ctx.scene)
       this.robotModel.update(this.robot)
       this.cameraRig.closeUpFocus = this.robot.focus
@@ -290,9 +290,16 @@ export class ViewerRuntime {
     this.renderer.dispose()
   }
 
+  setRobotOrder(orderIndex: number): void {
+    this.robot?.reset(orderIndex)
+    if (this.robot) this.robotModel?.update(this.robot)
+    this.emitHud()
+  }
+
   startScenario(scenarioId: ScenarioId): void {
     if (this.robot) {
-      this.robot.running = true
+      this.robot.selectScenario()
+      this.robotModel?.update(this.robot)
       this.isPaused = false
       this.emitHud()
       return

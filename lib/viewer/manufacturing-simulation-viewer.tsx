@@ -117,6 +117,10 @@ export function ManufacturingSimulationViewer(
         <>
           <ControlPanel
             robotLoading={hud.robotLoading}
+            robotOrderIndex={hud.robotOrderIndex}
+            onRobotOrderChange={(index) =>
+              runtimeRef.current?.setRobotOrder(index)
+            }
             detailsRef={controlDetailsRef}
             mode={hud.mode}
             productLine={hud.productLine}

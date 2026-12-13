@@ -36,12 +36,12 @@ export function CycleTimingPanel(props: {
     <section className="panel timing">
       <details open ref={props.detailsRef} onToggle={props.onToggle}>
         <summary>
-          <span>{hud.robotLoading ? "Motor loading" : "Batch timing"}</span>
+          <span>{hud.robotLoading ? "Order fulfillment" : "Batch timing"}</span>
           <span className="t">{formatSeconds(hud.cycleSeconds)}</span>
         </summary>
         <ol className="rows">
           {hud.steps.map((step, index) => (
-            <li key={step.label} className={step.state}>
+            <li key={`${index}-${step.label}`} className={step.state}>
               <span className="num">
                 {step.state === "done" ? "✓" : index + 1}
               </span>

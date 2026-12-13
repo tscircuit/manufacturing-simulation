@@ -20,6 +20,7 @@ export function hasLineOfSight(params: {
   from: FloorPoint
   to: FloorPoint
   tables?: TablePlacement[]
+  clearanceM?: number
 }): boolean {
   const { from, to } = params
   const distanceM = Math.hypot(to.x - from.x, to.z - from.z)
@@ -29,7 +30,7 @@ export function hasLineOfSight(params: {
     const isFree = isFloorPointFree({
       x: from.x + (to.x - from.x) * t,
       z: from.z + (to.z - from.z) * t,
-      clearanceM: LINE_OF_SIGHT_CLEARANCE_M,
+      clearanceM: params.clearanceM ?? LINE_OF_SIGHT_CLEARANCE_M,
       tables: params.tables,
     })
     if (!isFree) return false
@@ -117,6 +118,7 @@ function searchGrid(
 function simplifyPath(params: {
   from: FloorPoint
   waypoints: FloorPoint[]
+  clearanceM?: number
   tables: TablePlacement[]
 }): FloorPoint[] {
   const { waypoints } = params
@@ -131,6 +133,7 @@ function simplifyPath(params: {
         from: current,
         to: waypoints[furthest],
         tables: params.tables,
+        clearanceM: params.clearanceM,
       })
     ) {
       furthest--
@@ -147,15 +150,28 @@ function simplifyPath(params: {
  * walls and tables. Uses A* on the nav grid, then straightens the result.
  */
 export function findPath(
-  params: { from: FloorPoint; to: FloorPoint },
+  params: { from: FloorPoint; to: FloorPoint; clearanceM?: number },
   navGrid: NavGrid,
 ): FloorPoint[] {
   const { from, to } = params
-  if (hasLineOfSight({ from, to, tables: navGrid.tables })) return [to]
+  if (
+    hasLineOfSight({
+      from,
+      to,
+      tables: navGrid.tables,
+      clearanceM: params.clearanceM,
+    })
+  )
+    return [to]
   const startCell = findNearestOpenCell(getCellAtPoint(from, navGrid), navGrid)
   const goalCell = findNearestOpenCell(getCellAtPoint(to, navGrid), navGrid)
   const gridCells = searchGrid({ startCell, goalCell }, navGrid)
   const waypoints = gridCells.map((cell) => getCellCenter(cell, navGrid))
   waypoints.push(to)
-  return simplifyPath({ from, waypoints, tables: navGrid.tables })
+  return simplifyPath({
+    from,
+    waypoints,
+    tables: navGrid.tables,
+    clearanceM: params.clearanceM,
+  })
 }

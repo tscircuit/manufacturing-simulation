@@ -22,6 +22,8 @@ const SPEED_OPTIONS = [0.5, 1, 2, 4, 8, 16]
 
 export function ControlPanel(props: {
   robotLoading?: boolean
+  robotOrderIndex?: number
+  onRobotOrderChange?: (index: number) => void
   detailsRef: Ref<HTMLDetailsElement>
   mode: SimulationMode
   productLine: ProductLine
@@ -67,9 +69,12 @@ export function ControlPanel(props: {
         <div className="body">
           {props.robotLoading ? (
             <p className="muted help">
-              The robot loads the complete motor into a prepared box. Open box,
-              lower TPU cradle and motor nest are set up before the run. No
-              human actions during loading.
+              Pack up to three queued orders. Collect adjacent motors from one
+              dock, then handle the box, both TPU halves and lid from one
+              packing stop. The wide padded jaws pick open cartons directly from
+              the bench. Each packed box rides on the flat onboard tray, then
+              goes directly onto the handoff bench. Stock is prepared before the
+              run.
             </p>
           ) : (
             <>
@@ -94,6 +99,28 @@ export function ControlPanel(props: {
               </div>
               <p className="muted help">{MODE_HELP[props.mode]}</p>
             </>
+          )}
+          {props.robotOrderIndex !== undefined && (
+            <label className="grp stack">
+              <span className="eyebrow">First order in run</span>
+              <select
+                aria-label="Robot order"
+                value={props.robotOrderIndex}
+                onChange={(e) =>
+                  props.onRobotOrderChange?.(Number(e.target.value))
+                }
+              >
+                {SHIFT_ORDERS.map((order, index) => (
+                  <option key={order.orderNumber} value={index}>
+                    {order.orderNumber} · {order.motorCount} {order.color} motor
+                    {order.motorCount > 1 ? "s" : ""}
+                  </option>
+                ))}
+              </select>
+              <span className="muted">
+                Selecting an order stages up to three remaining orders.
+              </span>
+            </label>
           )}
           {props.productLine === "integrated" ? (
             <div className="grp stack">

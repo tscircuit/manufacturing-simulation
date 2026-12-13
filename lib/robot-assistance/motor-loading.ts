@@ -1,3 +1,4 @@
+import { createCarryPlatform, PLATFORM_GRIP_POINT } from "./carry-platform"
 import { updateFlexCable } from "lib/models/flex-cable"
 import { getStationStandPose } from "lib/layout/get-station-stand-pose"
 import { WORK_TABLE } from "lib/layout/station-layout"
@@ -10,15 +11,15 @@ import { createBoxMesh, createStandardMaterial } from "lib/scene/primitives"
 import type { ManufacturingSimulation } from "lib/simulation/manufacturing-simulation"
 import type { HudSnapshot } from "lib/viewer/hud-snapshot"
 import { PACK_OUT_BENCH_SPOTS } from "lib/world/bench-spots"
-import { Group, Vector3, type Object3D } from "three"
+import { Group, Quaternion, Vector3, type Object3D } from "three"
 
 export type Point = [number, number, number]
-export const ARM_LENGTH = 0.18
+export const ARM_LENGTH = 0.23
 export const SHOULDER_FORWARD = 0.19
 export const MAST_LIFT = WORK_TABLE.topHeightM - 0.72
 const TABLE = WORK_TABLE.topHeightM
 const TRAVEL = TABLE + 0.135
-const STOW: Point = [-0.1, TRAVEL, 0.195]
+const STOW: Point = [-0.2, TRAVEL, 0.195]
 export function solveArm(x: number, z: number) {
   const r = Math.hypot(x, z)
   if (r > 2 * ARM_LENGTH + 1e-8 || r < 0.012)
@@ -39,17 +40,19 @@ export function solveArm(x: number, z: number) {
       ),
   }
 }
+export type RobotTask = "packing" | "carry"
 type Action = {
   label: string
-  kind: "drive" | "arm" | "check" | "grip" | "release"
+  kind: "drive" | "arm" | "check" | "grip" | "release" | "check-retention"
   seconds: number
   target?: Point
+  destination?: "box" | "platform"
   reverse?: boolean
 }
 const lerp = (a: Point, b: Point, t: number) =>
   a.map((v, i) => v + (b[i] - v) * t) as Point
 
-/** Fixed-pose motor loading only. All products and packaging are native scene objects. */
+/** Packing and onboard transport use the original line's complete motor and packaging. */
 export class MotorLoadingSimulation {
   readonly additions = new Group()
   readonly yaw: number
@@ -61,7 +64,13 @@ export class MotorLoadingSimulation {
   readonly sourcePosition: Point
   readonly targetPosition: Point
   readonly gripOffset = new Vector3(0, 0.02, 0)
-  readonly actions: Action[]
+  actions: Action[]
+  readonly platform: ReturnType<typeof createCarryPlatform>
+  readonly platformTarget: Point
+  onPlatform = false
+  platformRetained = false
+  private readonly packingActions: Action[]
+  private readonly carryActions: Action[]
   position: Point
   tool: Point
   toolYaw = 0
@@ -80,7 +89,10 @@ export class MotorLoadingSimulation {
   private startTool: Point
   private sourceMotorPosition: Vector3
   private readonly motorQuaternion
-  constructor(readonly lab: ManufacturingSimulation) {
+  constructor(
+    readonly lab: ManufacturingSimulation,
+    public scenario: RobotTask = "packing",
+  ) {
     lab.startAt("pack_out")
     lab.setMode("simulation")
     const { world, tableLayout } = lab.ctx
@@ -130,6 +142,18 @@ export class MotorLoadingSimulation {
     this.sourceMotorPosition = new Vector3(...this.sourcePosition).sub(
       this.gripOffset,
     )
+    const rootRotation = new Quaternion().setFromAxisAngle(
+      new Vector3(0, 1, 0),
+      this.yaw,
+    )
+    const inverse = rootRotation.clone().invert()
+    this.platform = createCarryPlatform(
+      inverse.clone().multiply(this.motorQuaternion),
+      this.gripOffset.clone().applyQuaternion(inverse),
+    )
+    world.root.add(this.platform.root)
+    this.platformTarget = this.fromRobot(PLATFORM_GRIP_POINT, this.dock)
+    this.syncPlatform()
     world.root.add(this.unit.motor.group)
     this.unit.motor.group.position.copy(this.sourceMotorPosition)
     this.unit.motor.group.quaternion.copy(this.motorQuaternion)
@@ -193,7 +217,63 @@ export class MotorLoadingSimulation {
         target: this.retreat,
       },
     ]
+    this.packingActions = this.actions
+    const prefix = this.actions
+      .slice(
+        0,
+        this.actions.findIndex(
+          (a) => a.label === "Move above the TPU motor seat",
+        ),
+      )
+      .map((a) =>
+        a.kind === "check"
+          ? { ...a, label: "Check finished motor is presented" }
+          : a.kind === "drive"
+            ? { ...a, label: "Approach the motor pickup bench" }
+            : a,
+      )
+    const platformHigh = high(this.platformTarget)
+    this.carryActions = [
+      ...prefix,
+      arm(
+        "Move forward of the carrying platform",
+        this.fromRobot([PLATFORM_GRIP_POINT[0], TRAVEL, 0.34], this.dock),
+      ),
+      arm("Move above the onboard nest", platformHigh),
+      arm("Seat the motor on the platform", this.platformTarget, 2),
+      {
+        label: "Release into the retaining nest",
+        kind: "release",
+        destination: "platform",
+        seconds: 0.8,
+      },
+      {
+        label: "Check the platform keepers",
+        kind: "check-retention",
+        seconds: 0.8,
+      },
+      arm("Withdraw above the platform", platformHigh),
+      arm(
+        "Align beside the mast",
+        this.fromRobot([STOW[0], TRAVEL, 0.34], this.dock),
+      ),
+      arm("Stow the arm", this.fromRobot(STOW, this.dock)),
+      {
+        label: "Carry the motor away on the platform",
+        kind: "drive",
+        reverse: true,
+        seconds: 0.55 / 0.15,
+        target: this.retreat,
+      },
+    ]
+    this.actions =
+      this.scenario === "carry" ? this.carryActions : this.packingActions
     this.syncCable()
+  }
+  private syncPlatform() {
+    this.platform.root.position.set(...this.position)
+    this.platform.root.rotation.y = this.yaw
+    this.platform.root.updateWorldMatrix(true, true)
   }
   private syncCable() {
     if (this.unit.motorCable) updateFlexCable(this.unit.motorCable.cable)
@@ -211,7 +291,10 @@ export class MotorLoadingSimulation {
   get complete() {
     return this.actionIndex >= this.actions.length
   }
-  focus = () => new Vector3(...(this.held ? this.tool : this.targetPosition))
+  focus = () =>
+    this.scenario === "carry" && !this.held
+      ? this.platform.root.localToWorld(new Vector3(...PLATFORM_GRIP_POINT))
+      : new Vector3(...(this.held ? this.tool : this.targetPosition))
   private makeFixtures(bench: Group) {
     const material = createStandardMaterial({ color: 0x197a70, roughness: 0.8 })
     // Four fixed corner stops locate the box; no powered clamps or moving cartons.
@@ -271,6 +354,15 @@ export class MotorLoadingSimulation {
         this.moveTool(lerp(this.startTool, a.target!, smooth))
       if (a.kind === "drive") {
         if (this.held) throw new Error("Cannot drive with an unretained motor")
+        if (
+          this.onPlatform &&
+          (!this.platformRetained ||
+            this.unit.motor.group.parent !== this.platform.seat ||
+            this.platform.keepers.some(
+              (k) => !k.visible || k.parent !== this.platform.root,
+            ))
+        )
+          throw new Error("Verify platform retention before driving")
         const expected = this.fromRobot(STOW, this.start)
         if (
           new Vector3(...this.startTool).distanceTo(new Vector3(...expected)) >
@@ -285,6 +377,7 @@ export class MotorLoadingSimulation {
         this.wheelLeft += (a.reverse ? -delta : delta) / 0.0625
         this.wheelRight = this.wheelLeft
         this.position = next
+        this.syncPlatform()
         this.tool = this.fromRobot(STOW, next)
       }
       if (this.held)
@@ -294,15 +387,32 @@ export class MotorLoadingSimulation {
       if (t >= 1 - 1e-8) {
         if (
           a.kind === "check" &&
-          (this.box.lid.rotation.x > -1.8 ||
-            this.insert.lower.parent !== this.box.group ||
+          ((this.scenario === "packing" &&
+            (this.box.lid.rotation.x > -1.8 ||
+              this.insert.lower.parent !== this.box.group)) ||
             this.unit.stage !== "tested" ||
             !this.unit.motor.group.visible)
         ) {
           this.fault =
-            "Prepared box, lower cradle or tested motor is missing — loading stopped"
+            this.scenario === "packing"
+              ? "Prepared box, lower cradle or tested motor is missing — loading stopped"
+              : "Tested motor is missing — platform loading stopped"
           this.running = false
           return
+        }
+        if (a.kind === "check-retention") {
+          if (
+            !this.onPlatform ||
+            this.unit.motor.group.parent !== this.platform.seat ||
+            this.platform.keepers.some(
+              (k) => !k.visible || k.parent !== this.platform.root,
+            )
+          ) {
+            this.fault = "Platform retention is not confirmed — drive stopped"
+            this.running = false
+            return
+          }
+          this.platformRetained = true
         }
         if (a.kind === "grip") {
           const actual = this.unit.motor.group
@@ -313,12 +423,20 @@ export class MotorLoadingSimulation {
           this.held = "motor"
         }
         if (a.kind === "release") {
-          this.insert.lower.attach(this.unit.motor.group)
-          const seat = this.insert.motorSpots[0]
-          this.unit.motor.group.position.copy(seat.position)
-          this.unit.motor.group.quaternion.copy(seat.quaternion)
+          if (a.destination === "platform") {
+            this.platform.seat.add(this.unit.motor.group)
+            this.unit.motor.group.position.set(0, 0, 0)
+            this.unit.motor.group.quaternion.identity()
+            this.onPlatform = true
+            this.platformRetained = false
+          } else {
+            this.insert.lower.attach(this.unit.motor.group)
+            const seat = this.insert.motorSpots[0]
+            this.unit.motor.group.position.copy(seat.position)
+            this.unit.motor.group.quaternion.copy(seat.quaternion)
+            this.loaded = true
+          }
           this.held = null
-          this.loaded = true
         }
         this.actionIndex++
         this.actionSeconds = 0
@@ -329,7 +447,18 @@ export class MotorLoadingSimulation {
     }
     this.syncCable()
   }
-  reset() {
+  selectScenario(scenario: RobotTask) {
+    if (scenario !== this.scenario || this.complete || this.fault)
+      this.reset(scenario)
+    else this.running = true
+  }
+  reset(scenario: RobotTask = this.scenario) {
+    this.scenario = scenario
+    this.actions =
+      scenario === "carry" ? this.carryActions : this.packingActions
+    this.onPlatform = false
+    this.platformRetained = false
+    for (const keeper of this.platform.keepers) keeper.visible = true
     this.lab.ctx.world.root.attach(this.unit.motor.group)
     this.unit.motor.group.position.copy(this.sourceMotorPosition)
     this.unit.motor.group.quaternion.copy(this.motorQuaternion)
@@ -351,6 +480,7 @@ export class MotorLoadingSimulation {
     this.running = true
     this.wheelLeft = 0
     this.wheelRight = 0
+    this.syncPlatform()
     this.syncCable()
   }
   hud(
@@ -368,7 +498,9 @@ export class MotorLoadingSimulation {
       statusText:
         this.fault ??
         (this.complete
-          ? "#1041: complete motor in its TPU cradle · loading finished · box remains open"
+          ? this.scenario === "carry"
+            ? "Motor retained on the onboard platform · transport complete"
+            : "#1041: complete motor in its TPU cradle · loading finished · box remains open"
           : (this.action?.label ?? "Ready")),
       steps: this.actions.map((a, i) => ({
         label: a.label,
@@ -400,28 +532,48 @@ export class MotorLoadingSimulation {
       printedLabelSheets: 0,
       spacersInBasket: 0,
       printerLines: [
-        `Order #1041 · Motors loaded: ${this.loaded ? 1 : 0}/1`,
+        this.scenario === "carry"
+          ? `Platform load: ${this.onPlatform ? 1 : 0}/1 motor · ${this.platformRetained ? "retained" : "awaiting capture"}`
+          : `Order #1041 · Motors loaded: ${this.loaded ? 1 : 0}/1`,
         `Human actions during loading: ${this.humanSeconds}`,
-        "Prepared before run: open box + lower TPU cradle + motor in nest",
-        "Upper insert, booklet, closure and labels follow after this demo",
+        this.scenario === "carry"
+          ? "Pick up, retain on platform, stow, then drive"
+          : "Prepared before run: open box + lower TPU cradle + motor in nest",
+        "Onboard platform stays attached to the robot",
       ],
-      scenarios: [
-        {
-          scenarioId: "bench_pack_out",
-          label: "Load the finished motor",
-          detail: this.complete
-            ? "Loaded. Reset stages another demonstration."
-            : "#1041 · one complete motor · fixed box and pickup nest",
-          state:
-            this.complete || this.fault
+      scenarios: (
+        [
+          {
+            scenarioId: "bench_pack_out",
+            task: "packing",
+            label: "Load the finished motor",
+            detail: "#1041 · one complete motor into its prepared box",
+          },
+          {
+            scenarioId: "run_batch",
+            task: "carry",
+            label: "Carry motor on platform",
+            detail: "Place in onboard nest, stow and drive away",
+          },
+        ] as const
+      ).map((row) => ({
+        scenarioId: row.scenarioId,
+        label: row.label,
+        detail:
+          this.scenario === row.task && this.complete
+            ? "Complete. Run stages another demonstration."
+            : row.detail,
+        state:
+          this.scenario !== row.task || this.complete
+            ? "ready"
+            : this.fault
               ? "blocked"
               : this.running
                 ? "running"
                 : this.elapsed > 0
                   ? "stopped"
                   : "ready",
-        },
-      ],
+      })),
       heldWork: [],
       isWorking: this.running && !this.complete,
     }
@@ -432,5 +584,6 @@ export class MotorLoadingSimulation {
         (o as Object3D & { geometry: { dispose(): void } }).geometry.dispose()
     })
     this.additions.removeFromParent()
+    this.platform.root.removeFromParent()
   }
 }

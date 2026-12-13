@@ -1,3 +1,7 @@
+> The current native Robot assistance page uses the order workflow documented in
+> [robot-order-build.md](robot-order-build.md). The single-motor packing/carry
+> demonstrations below remain in the library as regression fixtures.
+
 # Mobile robot: load the integrated motor
 
 This revision is based on **main `0c9a73c`**, the merged [integrated-motor line, PR #19](https://github.com/tscircuit/manufacturing-simulation/pull/19). It uses that line's actual assembled NEMA17 motor with controller board, enclosure tray, cover, four long bolts and connected cable loop. It does not pack a loose PCB, spacer, cable or screw pouch.
@@ -22,7 +26,7 @@ There is no conveyor, singulator, carton-opening machine, powered clamp, tab-fol
 - Reuses the clean mobile base and two-link horizontal arm, with a taller Z support and narrow parallel fingers suited to the motor. The printed parts are covers, guides, the pickup nest and box stops; metal load paths, bearings, actuators and compliant gripper pads need ordinary hardware.
 - The gripper contacts the **42.3 mm metal motor body**, clear of the PCB, enclosure and cable. Its gripper frame stays above the box rim while the 4 mm fingers enter the tight first seat. The in-box release spacing is 44.3 mm; closed pad spacing is 42.3 mm. This needs a compliant, force-limited gripper, not a rigid position command on real hardware.
 - The transfer height is **135 mm above the tabletop**. The modeled motor body clears the 79 mm mailer rim by approximately 35 mm during horizontal transfer. The arm first swings through a waypoint to avoid its folded singular region.
-- Two 180 mm arm links and a 145 mm permitted vertical tool range are checked numerically. The base drives straight at 0.15 m/s and reverses before leaving. It does not turn close to the table or drive while holding an unretained motor.
+- Two 230 mm arm links and a 145 mm permitted vertical tool range are checked numerically. The base drives straight at 0.15 m/s and reverses before leaving. It does not turn close to the table or drive while holding an unretained motor.
 - The original integrated lab's standing tables stay at **1066.8 mm**. A build for the user's **720 mm desks** needs the shorter mast configuration; the room and furniture are not resized to hide that difference.
 - The source motor is already horizontal. Taking an upright motor directly from the existing rack would require a reorientation fixture or a pitch wrist, and is not implied by this scenario.
 - Motor mass, clamp force, joint torque, tipping, cable protection, localization error, contact collisions and dynamic human avoidance require hardware validation. The native TPU mesh is a simplified visualization of the insert, not a printable manufacturing solid.
@@ -56,3 +60,13 @@ The larger screw gripper no longer uses the old narrow-hand parking point. The s
 The hand parks at robot-local X = −100 mm, Z = 195 mm. It first moves straight forward to Z = 340 mm before sweeping laterally. On return it aligns beside the mast at that forward position, then moves straight back into its parking position. These are explicit path segments, not a visual offset of the rendered hand; the motion model and arm IK use the same revised shoulder position.
 
 An oriented-box regression check samples the complete cycle, including its initial parked pose, approach, unpark, loading, return, final parked pose and reset. It checks the gripper, wrist camera and connector against the mast, carriage, shelf and both links with a nominal 5 mm envelope margin. The wrist yaw bearing's intentional joint with the distal link is excluded. This detects self-intersection in the modeled robot geometry; it is not contact physics or a whole-lab collision qualification.
+
+## Onboard platform and carrying
+
+The robot keeps a **body-mounted 170 × 120 mm carrying platform** beside the arm, with a metal bracket tied into the mast. It stays with the base rather than moving vertically with the arm. The rim remains behind the bench edge at the close dock. A pair of locating saddles supports one horizontal motor; four passive spring-keeper references provide the proposed capture. Other objects need a matching removable nest and a separate payload/stability check.
+
+The robot page opens with **Carry motor on platform**. The arm picks the complete motor from its prepared bench nest, lowers it into the onboard fixture, releases, confirms the modeled retention state, stows and reverses 550 mm into the aisle with the motor on the platform. The payload is parented to the platform seat, so both its location and orientation follow the base. The arm is empty during travel. The drive guard rejects a gripped motor or an unconfirmed/missing platform load. This is a short transport demonstration, not a full autonomous navigation route.
+
+The original **Load the finished motor** scenario remains in the same native scenario list. Switching between the two tasks stages a fresh demonstration; it does not pretend to continue a shared production order across resets. Stop/Carry on preserves the current scenario. The carrying platform remains visible in both tasks and is included in the hand-clearance checks.
+
+The keeper check uses modeled part ownership and keeper presence. Clip deformation, grip force, real presence sensing, retention strength, vibration, braking and stability are not simulated or validated. Printed TPU keepers and their metal shelf attachment need physical trials before transporting a real motor. The platform is designed to restore the arm's place-and-carry function without adding ground supports or changing the four-wheel base.
