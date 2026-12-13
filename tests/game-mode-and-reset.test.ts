@@ -27,6 +27,25 @@ function stepUntil(params: {
   }
 }
 
+test("reset clears the prompt to resume a discarded scenario", () => {
+  const simulation = new ManufacturingSimulation()
+  simulation.startScenario("run_batch")
+  simulation.stopScenario()
+  expect(simulation.stoppedScenarioIds).toContain("run_batch")
+  expect(simulation.ctx.statusText).toContain("carry on")
+
+  simulation.reset()
+
+  expect(simulation.stoppedScenarioIds).toEqual([])
+  expect(simulation.ctx.statusText).toBe("Pick a scenario")
+
+  simulation.setMode("game")
+  simulation.startScenario("run_batch")
+  simulation.reset()
+  expect(simulation.ctx.mode).toBe("game")
+  expect(simulation.ctx.statusText).toBe("You have control")
+})
+
 test("reset clears everything mid-task: nothing is left floating or in the operator's hands", () => {
   const simulation = new ManufacturingSimulation()
   const handChildCounts = simulation.ctx.operator.hands.map(
