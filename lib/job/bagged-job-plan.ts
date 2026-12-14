@@ -1,4 +1,5 @@
 import { BAGGING_STAGE, LOAD_BAG_CARTON_STAGE } from "lib/job/bagging-steps"
+import { BLDC_JOB_PLAN } from "lib/job/bldc-job-plan"
 import { BOARD_TEST_STAGE } from "lib/job/board-test-steps"
 import { INTEGRATED_JOB_PLAN } from "lib/job/integrated-job-plan"
 import {
@@ -28,5 +29,6 @@ export const BAGGED_JOB_PLAN: JobPlan = createJobPlan({
 export function getJobPlan(productLine: ProductLine): JobPlan {
   if (productLine === "bagged") return BAGGED_JOB_PLAN
   if (productLine === "integrated") return INTEGRATED_JOB_PLAN
+  if (productLine === "bldc") return BLDC_JOB_PLAN
   return KIT_JOB_PLAN
 }

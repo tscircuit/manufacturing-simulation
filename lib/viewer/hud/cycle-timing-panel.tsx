@@ -15,6 +15,15 @@ const INTEGRATED_STAGE_LABELS: Partial<Record<UnitStage, string>> = {
   in_carton: "FedEx labelled",
 }
 
+/** The BLDC controller starts as a JLCPCB panel and leaves in a tote, not a carton. */
+const BLDC_STAGE_LABELS: Partial<Record<UnitStage, string>> = {
+  raw: "Panels",
+  assembled: "Built",
+  tested: "Passed",
+  in_carton: "In the outbound tote",
+  shipped: "At the door",
+}
+
 const STAGE_LABELS: Record<UnitStage, string> = {
   raw: "To assemble",
   assembled: "Assembled",
@@ -36,7 +45,13 @@ export function CycleTimingPanel(props: {
     <section className="panel timing">
       <details open ref={props.detailsRef} onToggle={props.onToggle}>
         <summary>
-          <span>{hud.robotLoading ? "Order fulfillment" : "Batch timing"}</span>
+          <span>
+            {hud.robotLoading
+              ? "Order fulfillment"
+              : hud.productLine === "bldc"
+                ? "Order timing"
+                : "Batch timing"}
+          </span>
           <span className="t">{formatSeconds(hud.cycleSeconds)}</span>
         </summary>
         <ol className="rows">
@@ -76,12 +91,15 @@ export function CycleTimingPanel(props: {
                     ? (BARE_UNIT_STAGE_LABELS[stage] ?? STAGE_LABELS[stage])
                     : hud.productLine === "integrated"
                       ? (INTEGRATED_STAGE_LABELS[stage] ?? STAGE_LABELS[stage])
-                      : STAGE_LABELS[stage]}{" "}
+                      : hud.productLine === "bldc"
+                        ? (BLDC_STAGE_LABELS[stage] ?? STAGE_LABELS[stage])
+                        : STAGE_LABELS[stage]}{" "}
                   <b>{count}</b>
                 </span>
               ))}
           </div>
-          {!hud.robotLoading && (
+          {/* The BLDC line uses no labels and no spacers. */}
+          {!hud.robotLoading && hud.productLine !== "bldc" && (
             <>
               <span>Labels at pack-out</span>
               <span className="t">

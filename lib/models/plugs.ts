@@ -14,7 +14,7 @@ import { Group, Object3D } from "three"
  * the wire leaves from `wireAnchor`, also pointing +Y.
  */
 export interface CablePlug {
-  kind: "usb_c" | "jst"
+  kind: "usb_c" | "jst" | "banana"
   group: Group
   wireAnchor: Object3D
 }
@@ -94,4 +94,37 @@ export function createJstPlug(params: { pinCount: number }): CablePlug {
   wireAnchor.position.y = 0.0085
   group.add(wireAnchor)
   return { kind: "jst", group, wireAnchor }
+}
+
+/**
+ * A 4 mm banana plug on a motor lead (the A2212's 3.5 mm bullets are fitted
+ * with 3.5 mm to 4 mm adapters): a 12 mm sprung pin and an insulated sleeve.
+ */
+export function createBananaPlug(params: { sleeveColor: number }): CablePlug {
+  const group = new Group()
+  group.add(
+    createCylinderMesh({
+      radiusTopM: 0.002,
+      radiusBottomM: 0.002,
+      heightM: 0.012,
+      material: STEEL_MATERIAL,
+      position: [0, -0.006, 0],
+      radialSegments: 10,
+    }),
+    createCylinderMesh({
+      radiusTopM: 0.003,
+      radiusBottomM: 0.0034,
+      heightM: 0.018,
+      material: createStandardMaterial({
+        color: params.sleeveColor,
+        roughness: 0.5,
+      }),
+      position: [0, 0.009, 0],
+      radialSegments: 12,
+    }),
+  )
+  const wireAnchor = new Object3D()
+  wireAnchor.position.y = 0.018
+  group.add(wireAnchor)
+  return { kind: "banana", group, wireAnchor }
 }

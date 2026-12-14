@@ -3,10 +3,12 @@ import type { JobPlan, ProductLine } from "lib/job/job-plan"
 import { printLabelSheet, printLabelsNow } from "lib/job/label-collection"
 import { advanceUvLaser, finishEngravingNow } from "lib/job/laser-steps"
 import { advancePrinters, finishPrintsNow } from "lib/job/printer-steps"
+import { BLDC_ORDER, BLDC_UNIT_COUNT } from "lib/job/bldc-order"
 import { SHIFT_MOTOR_COUNT, SHIFT_ORDERS } from "lib/job/shopify-orders"
 import { runPendingSideJob } from "lib/job/side-jobs"
 import {
   BARE_UNIT_TABLE_LAYOUT,
+  BLDC_TABLE_LAYOUT,
   BATCH_SIZE,
   getLayoutPlacements,
   INTEGRATED_TABLE_LAYOUT,
@@ -202,9 +204,13 @@ export class ManufacturingSimulation {
         ? BARE_UNIT_TABLE_LAYOUT
         : this.productLine === "integrated"
           ? INTEGRATED_TABLE_LAYOUT
-          : KIT_TABLE_LAYOUT
+          : this.productLine === "bldc"
+            ? BLDC_TABLE_LAYOUT
+            : KIT_TABLE_LAYOUT
     // The integrated line runs the day's Shopify orders, motor by motor.
     if (this.productLine === "integrated") this.unitCount = SHIFT_MOTOR_COUNT
+    // The BLDC line builds the order's assembled panels, no more.
+    if (this.productLine === "bldc") this.unitCount = BLDC_UNIT_COUNT
     const scene = new Scene()
     this.roomShell = createRoomShell()
     const operator = createOperator()
@@ -481,15 +487,22 @@ export class ManufacturingSimulation {
     this.unitCount =
       this.productLine === "integrated"
         ? SHIFT_MOTOR_COUNT
-        : Math.min(BATCH_SIZE, Math.max(1, Math.round(unitCount)))
+        : Math.min(
+            this.productLine === "bldc" ? BLDC_UNIT_COUNT : BATCH_SIZE,
+            Math.max(1, Math.round(unitCount)),
+          )
     this.reset()
     this.ctx.mode = mode
     this.ctx.statusText =
       this.productLine === "integrated"
         ? `Shopify queue: ${SHIFT_ORDERS.length} orders, ${SHIFT_MOTOR_COUNT} motors`
-        : this.unitCount === 1
-          ? "One at a time: E on the green circle builds a motor; the amber circle takes the rack to QC"
-          : `Full batch: ${this.unitCount} motors`
+        : this.productLine === "bldc"
+          ? this.unitCount === 1
+            ? "One at a time: E on the green circle builds a controller; the amber circle takes the tray to the test bench"
+            : `JLCPCB order: ${BLDC_ORDER.panelsAssembled} of its ${BLDC_ORDER.panelsMade} panels came assembled`
+          : this.unitCount === 1
+            ? "One at a time: E on the green circle builds a motor; the amber circle takes the rack to QC"
+            : `Full batch: ${this.unitCount} motors`
   }
 
   /** Finish the running 3D prints now. */
