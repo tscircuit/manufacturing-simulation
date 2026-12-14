@@ -97,7 +97,7 @@ export function createJstPlug(params: { pinCount: number }): CablePlug {
 }
 
 /**
- * A 4 mm banana plug on a motor lead (the A2212's 3.5 mm bullets are fitted
+ * A 4 mm banana plug on a motor lead (the 2212's 3.5 mm bullets are fitted
  * with 3.5 mm to 4 mm adapters): a 12 mm sprung pin and an insulated sleeve.
  */
 export function createBananaPlug(params: { sleeveColor: number }): CablePlug {

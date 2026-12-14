@@ -1,17 +1,25 @@
-import { BLDC_BOARD } from "lib/models/bldc-board-layout"
+import { BLDC_BOARD, BLDC_ENCODER_BOARD } from "lib/models/bldc-board-layout"
 import { BLDC_PCB } from "lib/models/bldc-controller-pcb"
 import {
   BLDC_CASE,
   BLDC_CASE_BOLTS_MM,
   BLDC_DOOR_SCREWS_MM,
 } from "lib/models/bldc-enclosure"
+import {
+  ENCODER_HOLDER,
+  MAGNET_CAP,
+  MOTOR_NEST,
+  OUTRUNNER,
+} from "lib/models/outrunner-motor"
 import { WHITE_MAILER_BOX } from "lib/models/white-mailer-box"
 import type { SimContext } from "lib/simulation/sim-context"
 import {
   BLDC_ASSEMBLY_SPOTS,
+  BLDC_ENCODER_PLUG_STOW,
   BLDC_FLIPPED_QUATERNION,
   BLDC_PACK_SPOTS,
   BLDC_QC_SPOTS,
+  BLDC_REAR_PLUG_REST_QUATERNION,
   type BldcBenches,
   type BldcUnitParts,
 } from "lib/world/bldc-benches"
@@ -59,6 +67,14 @@ export const BLDC_RIBBON_RADIANS = {
   hanging: Math.PI / 2,
   inSocket: Math.PI / 2 + 0.6,
 } as const
+
+/** In a tray pocket the controller lies to the left and its motor stands to the right. */
+const CONTROLLER_IN_POCKET = new Vector3(-0.03, 0, 0)
+const MOTOR_IN_POCKET = new Vector3(0.062, ENCODER_HOLDER.standHeightM, -0.012)
+/** The motor standing in the mailer, turned so its leads run along the box's end. */
+const HALF_TURN = new Quaternion().setFromEuler(new Euler(0, Math.PI, 0))
+/** A disc magnet standing on its edge: its flat faces, the poles, look sideways. */
+const ON_EDGE = new Quaternion().setFromEuler(new Euler(0, 0, Math.PI / 2))
 
 /** How far the base is held off the upturned lid while the ribbon goes into J21. */
 const RIBBON_GAP_M = 0.03
@@ -156,21 +172,117 @@ export function getAssemblyPoses(params: {
     inFinishedTray: (slotIndex: number): Pose =>
       at(
         world.finishedRack.group,
-        world.finishedRack.slots[slotIndex].position,
+        world.finishedRack.slots[slotIndex].position
+          .clone()
+          .add(CONTROLLER_IN_POCKET),
       ),
   }
 }
 
-/** Where the controller sits for its test, and the tray it leaves in. */
-export function getTestPoses(world: ManufacturingWorld) {
+/**
+ * Every resting place of the motor and its encoder parts. The motor is built
+ * base-up in the nest, so each part goes on from above; turned back over, it
+ * stands on the holder's two walls.
+ */
+export function getMotorPoses(params: {
+  world: ManufacturingWorld
+  parts: BldcUnitParts
+}) {
+  const { world, parts } = params
+  const table = world.tables.assembly_bench
+  const spots = BLDC_ASSEMBLY_SPOTS
+  const { motor, holder } = parts
+  const encoderBoard = parts.panel.encoderBoard.group
   return {
-    onTestMat: at(world.tables.qc_bench, BLDC_QC_SPOTS.test),
-    inPassedTray: (slotIndex: number): Pose =>
-      at(world.readyRack.group, world.readyRack.slots[slotIndex].position),
+    /** Can down in the pocket, base up. */
+    motorInNest: at(
+      table,
+      spots.motorNest
+        .clone()
+        .add(
+          new Vector3(
+            0,
+            MOTOR_NEST.heightM -
+              MOTOR_NEST.pocketDepthM +
+              OUTRUNNER.bodyHeightM,
+            0,
+          ),
+        ),
+      BLDC_FLIPPED_QUATERNION,
+    ),
+    holderOnMotor: at(motor.group, new Vector3()),
+    /** Heads on the plate's lower face, shanks up into the motor's base. */
+    motorScrews: [
+      [OUTRUNNER.screwOffsetXM, 0],
+      [-OUTRUNNER.screwOffsetXM, 0],
+      [0, OUTRUNNER.screwOffsetZM],
+      [0, -OUTRUNNER.screwOffsetZM],
+    ].map(([x, z]) =>
+      at(
+        holder.group,
+        new Vector3(x, -ENCODER_HOLDER.plateM, z),
+        BLDC_FLIPPED_QUATERNION,
+      ),
+    ),
+    /** Slot mouth up, on the mat. */
+    capOnMat: at(table, spots.capWork, BLDC_FLIPPED_QUATERNION),
+    magnetInCap: at(
+      parts.magnetCap,
+      new Vector3(0, -MAGNET_CAP.magnetCenterBelowBaseM, 0),
+      ON_EDGE,
+    ),
+    /** Glued to the shaft's end, so it turns with the rotor. */
+    capOnShaft: at(motor.rotor, new Vector3()),
+    encoderOnHolder: at(
+      holder.group,
+      holder.boardSeat.position,
+      holder.boardSeat.quaternion,
+    ),
+    /** Heads on the board's underside, shanks through its holes into the posts. */
+    encoderScrews: BLDC_ENCODER_BOARD.mountingHolesMm.map(([xMm, yMm]) =>
+      at(
+        encoderBoard,
+        new Vector3(xMm * MM, 0, -yMm * MM),
+        BLDC_FLIPPED_QUATERNION,
+      ),
+    ),
+    /** The controller-end plug of the encoder cable, tucked in front of the holder. */
+    encoderPlugStowed: at(
+      motor.group,
+      BLDC_ENCODER_PLUG_STOW,
+      BLDC_REAR_PLUG_REST_QUATERNION,
+    ),
+    inFinishedTray: (slotIndex: number): Pose =>
+      at(
+        world.finishedRack.group,
+        world.finishedRack.slots[slotIndex].position
+          .clone()
+          .add(MOTOR_IN_POCKET),
+      ),
   }
 }
 
-/** Where the controller and its cable lie in the mailer, and where the mailer goes. */
+/** Where the controller and its motor sit for the test, and the tray they leave in. */
+export function getTestPoses(world: ManufacturingWorld) {
+  const table = world.tables.qc_bench
+  const slot = (slotIndex: number) =>
+    world.readyRack.slots[slotIndex].position.clone()
+  return {
+    onTestMat: at(table, BLDC_QC_SPOTS.test),
+    motorOnTestMat: at(
+      table,
+      BLDC_QC_SPOTS.motor
+        .clone()
+        .add(new Vector3(0, ENCODER_HOLDER.standHeightM, 0)),
+    ),
+    inPassedTray: (slotIndex: number): Pose =>
+      at(world.readyRack.group, slot(slotIndex).add(CONTROLLER_IN_POCKET)),
+    motorInPassedTray: (slotIndex: number): Pose =>
+      at(world.readyRack.group, slot(slotIndex).add(MOTOR_IN_POCKET)),
+  }
+}
+
+/** Where the controller, its motor and the cable lie in the mailer, and where the mailer goes. */
 export function getPackPoses(params: {
   world: ManufacturingWorld
   bldc: BldcBenches
@@ -180,8 +292,18 @@ export function getPackPoses(params: {
   const floorY = WHITE_MAILER_BOX.boardThicknessM
   return {
     boxOnBench: at(world.tables.pack_out_bench, BLDC_PACK_SPOTS.packing),
-    controllerInBox: at(parts.box.group, new Vector3(-0.03, floorY, 0)),
-    cableInBox: at(parts.box.group, new Vector3(0.056, floorY, 0)),
+    controllerInBox: at(parts.box.group, new Vector3(-0.036, floorY, 0)),
+    /** At the right end, leads running back along the end wall. */
+    motorInBox: at(
+      parts.box.group,
+      new Vector3(0.045, floorY + ENCODER_HOLDER.standHeightM, 0.03),
+      HALF_TURN,
+    ),
+    /** The coiled USB-C cable lies on the controller's lid, clear of the knob. */
+    cableInBox: at(
+      parts.box.group,
+      new Vector3(-0.056, floorY + BLDC_CASE.heightM, -0.008),
+    ),
     boxInTote: (slotIndex: number): Pose =>
       at(world.packingTote.group, world.packingTote.slots[slotIndex].position),
     boxInOutboundTote: (slotIndex: number): Pose =>

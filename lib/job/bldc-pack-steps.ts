@@ -78,7 +78,19 @@ function* intoMailer(params: UnitParams, ctx: SimContext): SimTask {
     },
     ctx,
   )
-  ctx.statusText = `${unitName(params)}: a USB-C cable beside it`
+  ctx.statusText = `${unitName(params)}: its motor beside it, leads along the end of the box`
+  yield* place(
+    {
+      object: parts.motor.group,
+      pose: poses.motorInBox,
+      hand: rightHand,
+      gripPoint: new Vector3(0, 0.014, 0.012),
+      seconds: 1.3,
+      arcHeightM: 0.14,
+    },
+    ctx,
+  )
+  ctx.statusText = `${unitName(params)}: a USB-C cable on top of the controller`
   yield* place(
     {
       object: parts.usbCable,
@@ -136,6 +148,7 @@ export function packBldcUnitInstantly(
   const { world } = ctx
   releaseSlot({ container: world.readyRack, unitIndex: params.unitIndex })
   snapTo(parts.base.group, poses.controllerInBox)
+  snapTo(parts.motor.group, poses.motorInBox)
   snapTo(parts.usbCable, poses.cableInBox)
   const slotIndex = reserveSlot({
     container: world.packingTote,
@@ -151,8 +164,8 @@ const packFocus: JobStep["getFocusPoint"] = (_params, ctx) =>
   getPackingFocusPoint(ctx)
 
 /**
- * Pack-out of a tested controller: a plain mailer with the controller and a
- * USB-C cable. The real packaging for this board is not decided yet; this is
+ * Pack-out of a tested controller: a plain mailer with the controller, its
+ * motor with the encoder on it, and a USB-C cable. The real packaging for this board is not decided yet; this is
  * the kit's mailer without its foam, standing in for it.
  */
 export const BLDC_PACK_STAGE: JobStage = {
@@ -160,7 +173,7 @@ export const BLDC_PACK_STAGE: JobStage = {
   isPerUnit: true,
   steps: [
     {
-      label: "Controller and USB-C cable into a mailer",
+      label: "Controller, motor and cable into a mailer",
       station: STATIONS.packOut,
       closeUpView: PACK_CLOSE_UP,
       getFocusPoint: packFocus,

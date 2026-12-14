@@ -103,11 +103,12 @@ The insert, booklet and label sizes, the insert print times, and what still need
 
 ## Fourth line: the double-sided BLDC controller
 
-`pages/manufacturing-simulation-bldc-controller.page.tsx` (or `?line=bldc`) builds the double-sided RP2040 USB-PD BLDC controller on the kit's four line benches. Its boards come assembled from JLCPCB and its case parts arrive printed, so there's no printer, label or laser bench on the floor. The job is the first order: two assembled panels, two controllers.
+`pages/manufacturing-simulation-bldc-controller.page.tsx` (or `?line=bldc`) builds the double-sided RP2040 USB-PD BLDC controller on the kit's four line benches. Its boards come assembled from JLCPCB and its case parts arrive printed, so there's no printer, label or laser bench on the floor. The job is the first order: two assembled panels, so two controllers, each with a motor that carries the panel's encoder board.
 
-- **Assembly:** an assembled panel is snapped apart (two side rails, then the encoder board). The board goes onto the printed base with 4 M3 screws. The OLED and its door go into the lid with 2 M2 screws. The lid is turned over for the five button caps, the ribbon goes into J21, and the base closes the case with 4 M2 screws. Then the knob goes on.
-- **Test:** the laptop's USB-C into DATA loads the firmware onto the blank RP2040. With PWR, the three motor leads and the encoder cable plugged in, the controller spins an A2212 on its printed encoder holder. Then everything is unplugged.
-- **Pack-out and ship-ready:** each controller goes into a plain mailer with a USB-C cable, then into the outbound tote, which is carried to the door. This packaging is a stand-in; none has been chosen yet.
+- **Assembly, the controller:** an assembled panel is snapped apart (two side rails, then the encoder board). The board goes onto the printed base with 4 M3 screws. The OLED and its door go into the lid with 2 M2 screws. The lid is turned over for the five button caps, the ribbon goes into J21, and the base closes the case with 4 M2 screws. Then the knob goes on.
+- **Assembly, the motor:** a 2212 outrunner is held base-up in a block. The printed holder is screwed to its base with 4 brass M3 screws. The 6 × 3 mm magnet is glued into its printed cap standing on its edge, and the cap is glued onto the end of the shaft. The panel's encoder board is screwed to the holder's four posts, facing the magnet, and the encoder cable is plugged in.
+- **Test:** the laptop's USB-C into DATA loads the firmware onto the blank RP2040. With PWR, the motor's three leads and its encoder cable plugged in, the controller spins the motor and reads the magnet's angle. Then everything is unplugged.
+- **Pack-out and ship-ready:** each controller goes into a plain mailer with its motor and a USB-C cable, then into the outbound tote, which is carried to the door. This packaging is a stand-in; none has been chosen yet.
 
 In Cosmos, pick "manufacturing-simulation-bldc-controller". In the vite dev server, add `?line=bldc`. The parts list, every step, and what is simplified or still to confirm are in [docs/bldc-controller-line.md](docs/bldc-controller-line.md).
 

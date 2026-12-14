@@ -9,6 +9,7 @@ import {
   getAssemblyPoses,
   getBldc,
   getBldcParts,
+  getMotorPoses,
   type Pose,
   snapTo,
 } from "lib/job/bldc-poses"
@@ -16,6 +17,7 @@ import { releaseSlot, reserveSlot } from "lib/job/container-slots"
 import type { JobStage, JobStep, UnitParams } from "lib/job/job-step"
 import { returnScrewdriver, takeScrewdriver } from "lib/job/screwdriver-motions"
 import { STATIONS } from "lib/layout/station-layout"
+import { GLUE_NOZZLE_TIP_M, MAGNET_CAP } from "lib/models/outrunner-motor"
 import type { SimContext } from "lib/simulation/sim-context"
 import { playCue } from "lib/simulation/sound-cues"
 import {
@@ -31,23 +33,20 @@ import {
   releaseHand,
   trackObjectPoint,
 } from "lib/tasks/operator-motions"
+import { plugIn } from "lib/tasks/plug-motions"
 import { IDENTITY_QUATERNION } from "lib/world/bench-spots"
 import {
   BLDC_ASSEMBLY_SPOTS,
-  BLDC_M2_SHANK_M,
-  BLDC_M3_SHANK_M,
+  BLDC_ENCODER_CABLE_SLACK,
+  BLDC_FLIPPED_QUATERNION,
+  BLDC_SCREWS,
   type BldcScrewKind,
+  type BldcUnitParts,
   setOutBldcScrews,
 } from "lib/world/bldc-benches"
 import { type Group, type Object3D, Vector3 } from "three"
 
 const SCREW_DRIVE_SECONDS = 1.1
-/** How far the bit sits above the underside of each head. */
-const HEAD_HEIGHT_M: Record<BldcScrewKind, number> = { m3: 0.003, m2: 0.0013 }
-const SHANK_M: Record<BldcScrewKind, number> = {
-  m3: BLDC_M3_SHANK_M,
-  m2: BLDC_M2_SHANK_M,
-}
 /** How far a rail or the encoder board is bent before its bridges let go. */
 const SNAP_BEND_RADIANS = 0.45
 
@@ -57,6 +56,7 @@ function posesOf(params: UnitParams, ctx: SimContext) {
   return {
     bldc,
     parts,
+    motorPoses: getMotorPoses({ world: ctx.world, parts }),
     poses: getAssemblyPoses({
       world: ctx.world,
       bldc,
@@ -103,8 +103,7 @@ function* driveScrews(
 ): SimTask {
   const { screwdriver } = ctx.world
   const table = ctx.world.tables.assembly_bench
-  const headM = HEAD_HEIGHT_M[params.kind]
-  const shankM = SHANK_M[params.kind]
+  const { headHeightM: headM, shankM } = BLDC_SCREWS[params.kind]
   ctx.statusText = "Picking up the screwdriver"
   yield* runInParallel([
     grabObject({
@@ -300,7 +299,7 @@ function* snapOffEncoderBoard(params: UnitParams, ctx: SimContext): SimTask {
     { piece: panel.encoderBoard.group, axis: "x", radians: SNAP_BEND_RADIANS },
     ctx,
   )
-  ctx.statusText = `${unitName(params)}: encoder board set aside for the motor mount`
+  ctx.statusText = `${unitName(params)}: encoder board set aside until its motor is ready`
   yield* moveObject(
     {
       object: panel.encoderBoard.group,
@@ -553,10 +552,9 @@ function* driveCaseScrews(params: UnitParams, ctx: SimContext): SimTask {
   )
 }
 
-function* knobOnAndIntoTray(params: UnitParams, ctx: SimContext): SimTask {
+function* caseUprightKnobOn(params: UnitParams, ctx: SimContext): SimTask {
   const { parts, poses } = posesOf(params, ctx)
   const { leftHand, rightHand } = ctx.operator
-  const { world } = ctx
   ctx.statusText = `${unitName(params)}: turning the closed case the right way up`
   // The lid carries the base while the case is upside down.
   yield* place(
@@ -586,18 +584,250 @@ function* knobOnAndIntoTray(params: UnitParams, ctx: SimContext): SimTask {
     },
     ctx,
   )
+}
+
+function* holderOntoMotor(params: UnitParams, ctx: SimContext): SimTask {
+  const { bldc, parts, motorPoses } = posesOf(params, ctx)
+  const { leftHand, rightHand } = ctx.operator
+  ctx.statusText = `${unitName(params)}: its motor into the holding block, base up`
+  yield* place(
+    {
+      object: parts.motor.group,
+      pose: motorPoses.motorInNest,
+      hand: rightHand,
+      gripPoint: new Vector3(0, 0.014, 0.012),
+      seconds: 1.3,
+      arcHeightM: 0.12,
+    },
+    ctx,
+  )
+  ctx.statusText = `${unitName(params)}: the printed holder onto the motor's base, posts up`
+  yield* place(
+    {
+      object: parts.holder.group,
+      pose: motorPoses.holderOnMotor,
+      hand: leftHand,
+      gripPoint: new Vector3(0.012, -0.008, 0.016),
+      seconds: 1.2,
+      arcHeightM: 0.1,
+    },
+    ctx,
+  )
+  parts.motorScrews = setOutBldcScrews({
+    bin: bldc.m3BrassBin,
+    kind: "m3_brass",
+    count: motorPoses.motorScrews.length,
+  })
+  yield* driveScrews(
+    {
+      screws: parts.motorScrews,
+      seats: motorPoses.motorScrews,
+      kind: "m3_brass",
+      steady: {
+        object: parts.holder.group,
+        gripPoint: new Vector3(-0.012, -0.01, 0.016),
+      },
+      describe: (index) =>
+        `${unitName(params)}: brass M3 x 5 holder screw ${index + 1} of 4`,
+    },
+    ctx,
+  )
+}
+
+/** Touch the glue bottle's nozzle to a point on a part, then set the bottle back. */
+function* dabGlue(
+  params: { on: Object3D; localPoint: Vector3 },
+  ctx: SimContext,
+): SimTask {
+  const { glueBottle } = getBldc(ctx)
+  const table = ctx.world.tables.assembly_bench
+  const hand = ctx.operator.rightHand
+  yield* grabObject({
+    hand,
+    object: glueBottle,
+    localGripPoint: new Vector3(0, 0.02, 0),
+    fingerCurl: 0.9,
+    durationSeconds: 0.5,
+  })
+  // Turned nozzle-down over the spot.
+  const spot = getPointInTableFrame(
+    {
+      tableId: "assembly_bench",
+      object: params.on,
+      localPoint: params.localPoint,
+    },
+    ctx,
+  )
+  yield* moveObject(
+    {
+      object: glueBottle,
+      hand,
+      parent: table,
+      localPosition: spot.add(new Vector3(0, GLUE_NOZZLE_TIP_M + 0.0005, 0)),
+      localQuaternion: BLDC_FLIPPED_QUATERNION,
+      durationSeconds: 0.8,
+      arcHeightM: 0.06,
+    },
+    ctx,
+  )
+  yield* waitSeconds(0.35)
+  yield* moveObject(
+    {
+      object: glueBottle,
+      hand,
+      parent: table,
+      localPosition: BLDC_ASSEMBLY_SPOTS.glueBottle,
+      localQuaternion: IDENTITY_QUATERNION,
+      durationSeconds: 0.8,
+      arcHeightM: 0.06,
+    },
+    ctx,
+  )
+  yield* releaseHand(hand)
+}
+
+function* magnetIntoCapOntoShaft(params: UnitParams, ctx: SimContext): SimTask {
+  const { parts, motorPoses } = posesOf(params, ctx)
+  const { leftHand, rightHand } = ctx.operator
+  ctx.statusText = `${unitName(params)}: a printed magnet cap onto the mat, slot up`
+  yield* place(
+    {
+      object: parts.magnetCap,
+      pose: motorPoses.capOnMat,
+      hand: leftHand,
+      gripPoint: new Vector3(0, -0.004, 0),
+      fingerCurl: 0.95,
+      seconds: 0.9,
+      arcHeightM: 0.06,
+    },
+    ctx,
+  )
+  ctx.statusText = `${unitName(params)}: a drop of glue in the cap's slot`
+  yield* dabGlue(
+    { on: parts.magnetCap, localPoint: new Vector3(0, -MAGNET_CAP.lengthM, 0) },
+    ctx,
+  )
+  ctx.statusText = `${unitName(params)}: the 6 x 3 mm magnet into the slot, standing on its edge`
+  yield* place(
+    {
+      object: parts.magnet,
+      pose: motorPoses.magnetInCap,
+      hand: rightHand,
+      gripPoint: new Vector3(0, 0, 0),
+      fingerCurl: 0.95,
+      seconds: 1,
+      arcHeightM: 0.05,
+    },
+    ctx,
+  )
+  ctx.statusText = `${unitName(params)}: a drop of glue on the end of the motor's shaft`
+  yield* dabGlue({ on: parts.motor.rotor, localPoint: new Vector3() }, ctx)
+  ctx.statusText = `${unitName(params)}: the cap through the holder's hole onto the shaft end, magnet outward`
+  yield* carryTo(
+    {
+      object: parts.magnetCap,
+      pose: motorPoses.capOnShaft,
+      hand: rightHand,
+      gripPoint: new Vector3(0, -0.006, 0),
+      fingerCurl: 0.95,
+      seconds: 1.2,
+      arcHeightM: 0.08,
+    },
+    ctx,
+  )
+  ctx.statusText = `${unitName(params)}: holding the cap centred in the hole while the glue grabs`
+  yield* waitSeconds(1.5)
+  yield* releaseHand(rightHand)
+}
+
+function* encoderBoardOntoPosts(params: UnitParams, ctx: SimContext): SimTask {
+  const { bldc, parts, motorPoses } = posesOf(params, ctx)
+  ctx.statusText = `${unitName(params)}: the encoder board onto the four posts, chip toward the magnet`
+  yield* place(
+    {
+      object: parts.panel.encoderBoard.group,
+      pose: motorPoses.encoderOnHolder,
+      hand: ctx.operator.leftHand,
+      gripPoint: new Vector3(0, 0.001, 0.012),
+      seconds: 1.3,
+      arcHeightM: 0.1,
+    },
+    ctx,
+  )
+  parts.encoderScrews = setOutBldcScrews({
+    bin: bldc.m25BrassBin,
+    kind: "m2_5_brass",
+    count: motorPoses.encoderScrews.length,
+  })
+  yield* driveScrews(
+    {
+      screws: parts.encoderScrews,
+      seats: motorPoses.encoderScrews,
+      kind: "m2_5_brass",
+      steady: {
+        object: parts.holder.group,
+        gripPoint: new Vector3(-0.012, -0.01, 0.016),
+      },
+      describe: (index) =>
+        `${unitName(params)}: brass M2.5 x 5 encoder board screw ${index + 1} of 4`,
+    },
+    ctx,
+  )
+}
+
+/** From here the encoder cable belongs to the motor: its slack follows the motor about. */
+function tieCableToMotor(parts: BldcUnitParts): void {
+  const { cable } = parts.encoderCable
+  cable.slackFrame = parts.motor.group
+  cable.slackOffset.copy(BLDC_ENCODER_CABLE_SLACK)
+}
+
+function* cableInAndIntoTray(params: UnitParams, ctx: SimContext): SimTask {
+  const { parts, poses, motorPoses } = posesOf(params, ctx)
+  const { leftHand, rightHand } = ctx.operator
+  const { motorPlug, boardPlug } = parts.encoderCable
+  ctx.statusText = `${unitName(params)}: the encoder cable into J30 on the encoder board`
+  yield* plugIn(
+    { plug: motorPlug, hand: rightHand, port: parts.panel.encoderBoard.header },
+    ctx,
+  )
+  tieCableToMotor(parts)
+  yield* place(
+    {
+      object: boardPlug.group,
+      pose: motorPoses.encoderPlugStowed,
+      hand: leftHand,
+      gripPoint: new Vector3(0, 0.004, 0),
+      fingerCurl: 0.95,
+      seconds: 0.9,
+      arcHeightM: 0.06,
+    },
+    ctx,
+  )
   const slotIndex = reserveSlot({
-    container: world.finishedRack,
+    container: ctx.world.finishedRack,
     unitIndex: params.unitIndex,
   })
-  ctx.statusText = `${unitName(params)}: built, into the tray for the test bench`
+  ctx.statusText = `${unitName(params)}: the motor out of the block, onto its stand, into the tray`
+  yield* place(
+    {
+      object: parts.motor.group,
+      pose: motorPoses.inFinishedTray(slotIndex),
+      hand: rightHand,
+      gripPoint: new Vector3(0, 0.014, 0.012),
+      seconds: 1.5,
+      arcHeightM: 0.14,
+    },
+    ctx,
+  )
+  ctx.statusText = `${unitName(params)}: the controller beside it, ready for the test bench`
   yield* place(
     {
       object: parts.base.group,
       pose: poses.inFinishedTray(slotIndex),
-      hand: rightHand,
-      gripPoint: new Vector3(0.043, 0.02, 0.02),
-      seconds: 1.2,
+      hand: leftHand,
+      gripPoint: new Vector3(-0.043, 0.02, 0.02),
+      seconds: 1.3,
       arcHeightM: 0.12,
     },
     ctx,
@@ -609,14 +839,13 @@ export function buildBldcUnitInstantly(
   params: UnitParams,
   ctx: SimContext,
 ): void {
-  const { bldc, parts, poses } = posesOf(params, ctx)
+  const { bldc, parts, poses, motorPoses } = posesOf(params, ctx)
   const { world } = ctx
   releaseSlot({ container: world.motorFoamStand, unitIndex: params.unitIndex })
   for (const waste of [parts.panel.rightWaste, parts.panel.leftWaste]) {
     snapTo(waste, poses.scrap(bldc.scrap.length))
     bldc.scrap.push(waste)
   }
-  snapTo(parts.panel.encoderBoard.group, poses.encoderRest)
   snapTo(parts.panel.board.group, poses.boardInBase)
   parts.panel.group.removeFromParent()
   const seatScrews = (
@@ -638,10 +867,34 @@ export function buildBldcUnitInstantly(
   snapTo(parts.lid.group, poses.lidOnBase)
   parts.caseScrews = seatScrews(poses.caseScrews, bldc.m2ScrewBin, "m2")
   snapTo(parts.knob, poses.knobOnShaft)
+  // The motor: holder, magnet in its cap on the shaft, encoder board, cable.
+  snapTo(parts.holder.group, motorPoses.holderOnMotor)
+  parts.motorScrews = seatScrews(
+    motorPoses.motorScrews,
+    bldc.m3BrassBin,
+    "m3_brass",
+  )
+  snapTo(parts.magnet, motorPoses.magnetInCap)
+  snapTo(parts.magnetCap, motorPoses.capOnShaft)
+  const encoderBoard = parts.panel.encoderBoard
+  snapTo(encoderBoard.group, motorPoses.encoderOnHolder)
+  parts.encoderScrews = seatScrews(
+    motorPoses.encoderScrews,
+    bldc.m25BrassBin,
+    "m2_5_brass",
+  )
+  snapTo(parts.encoderCable.motorPlug.group, {
+    parent: encoderBoard.group,
+    position: encoderBoard.header.position,
+    quaternion: encoderBoard.header.quaternion,
+  })
+  snapTo(parts.encoderCable.boardPlug.group, motorPoses.encoderPlugStowed)
+  tieCableToMotor(parts)
   const slotIndex = reserveSlot({
     container: world.finishedRack,
     unitIndex: params.unitIndex,
   })
+  snapTo(parts.motor.group, motorPoses.inFinishedTray(slotIndex))
   snapTo(parts.base.group, poses.inFinishedTray(slotIndex))
   const unit = world.units[params.unitIndex]
   unit.stage = "assembled"
@@ -661,6 +914,7 @@ const focusOn =
 const snapFocus = focusOn(BLDC_ASSEMBLY_SPOTS.snap)
 const workFocus = focusOn(BLDC_ASSEMBLY_SPOTS.work)
 const lidFocus = focusOn(BLDC_ASSEMBLY_SPOTS.lidWork)
+const motorFocus = focusOn(BLDC_ASSEMBLY_SPOTS.motorNest)
 
 const step = (
   label: string,
@@ -675,10 +929,12 @@ const step = (
 })
 
 /**
- * Assembly of the double-sided BLDC controller, from an assembled JLCPCB
- * panel and five printed parts to a closed case. The case goes together
- * upside down: the button caps hang in the lid's guides, so the lid lies
- * roof-down and the base, with the board on it, comes down on top.
+ * Assembly of the double-sided BLDC controller and its motor. An assembled
+ * JLCPCB panel and five printed parts become a closed case; it goes together
+ * upside down, because the button caps hang in the lid's guides. The panel's
+ * encoder board then goes on a motor: the printed holder is screwed to the
+ * motor's base, the magnet is glued into its cap and the cap onto the shaft's
+ * end, and the board is screwed to the holder's posts, facing the magnet.
  */
 export const BLDC_ASSEMBLY_STAGE: JobStage = {
   label: "Assembly",
@@ -694,6 +950,18 @@ export const BLDC_ASSEMBLY_STAGE: JobStage = {
     step("Lid over, 5 button caps in", lidFocus, fitButtonCaps),
     step("Ribbon into J21, close the case", lidFocus, closeCase),
     step("Drive 4 M2 case screws", lidFocus, driveCaseScrews),
-    step("Knob on, into the tray", workFocus, knobOnAndIntoTray),
+    step("Case upright, knob on", workFocus, caseUprightKnobOn),
+    step("Motor base-up, holder on, 4 M3", motorFocus, holderOntoMotor),
+    step(
+      "Glue magnet in cap, cap on shaft",
+      motorFocus,
+      magnetIntoCapOntoShaft,
+    ),
+    step("Encoder board on posts, 4 M2.5", motorFocus, encoderBoardOntoPosts),
+    step(
+      "Encoder cable in, both into the tray",
+      motorFocus,
+      cableInAndIntoTray,
+    ),
   ],
 }

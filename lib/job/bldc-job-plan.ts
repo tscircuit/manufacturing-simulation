@@ -32,9 +32,10 @@ const TOTE_STEPS = createShuttleSteps({
 /**
  * The double-sided RP2040 USB-PD BLDC controller, as its first JLCPCB order
  * is built: an assembled panel is snapped apart, the board goes into its
- * printed case with the screen, five button caps and the knob, the firmware
- * is loaded and the controller spins the lab's A2212 through its encoder,
- * then it is boxed and taken to the door.
+ * printed case with the screen, five button caps and the knob, and the
+ * panel's encoder board goes on a motor, facing a magnet glued to its shaft.
+ * The firmware is loaded and the controller spins that motor, then both are
+ * boxed and taken to the door.
  */
 export const BLDC_JOB_PLAN: JobPlan = createJobPlan({
   productLine: "bldc",

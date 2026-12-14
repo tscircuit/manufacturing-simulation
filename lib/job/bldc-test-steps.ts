@@ -1,6 +1,6 @@
 import { getTablePoint } from "lib/job/bench-frames"
 import { place } from "lib/job/bldc-motions"
-import { getBldc, getBldcParts, getTestPoses, snapTo } from "lib/job/bldc-poses"
+import { getBldcParts, getTestPoses, snapTo } from "lib/job/bldc-poses"
 import { releaseSlot, reserveSlot } from "lib/job/container-slots"
 import type { JobStage, JobStep, UnitParams } from "lib/job/job-step"
 import { setQcDisplay } from "lib/job/qc-bench-steps"
@@ -27,6 +27,7 @@ import {
 } from "lib/tasks/operator-motions"
 import { plugIn, unplug } from "lib/tasks/plug-motions"
 import {
+  BLDC_ENCODER_PLUG_STOW,
   BLDC_QC_SPOTS,
   BLDC_REAR_PLUG_REST_QUATERNION,
   BLDC_USB_PLUG_REST_QUATERNION,
@@ -41,7 +42,7 @@ const TEST_CLOSE_UP = {
 }
 const FLASH_SECONDS = 2.5
 const SPIN_SECONDS = 3.5
-/** The A2212 is held to a slow, safe speed on the bench. */
+/** The 2212 is held to a slow, safe speed on the bench. */
 const SPIN_REVOLUTIONS = 14
 /** How far the SPEED knob is turned for the test, clockwise from its stop. */
 const KNOB_TEST_RADIANS = -1.4
@@ -60,13 +61,26 @@ function* controllerOntoMat(params: UnitParams, ctx: SimContext): SimTask {
     container: ctx.world.finishedRack,
     unitIndex: params.unitIndex,
   })
+  const poses = getTestPoses(ctx.world)
   ctx.statusText = `${unitName(params)}: from the tray onto the test mat, buttons toward you`
   yield* place(
     {
       object: parts.base.group,
-      pose: getTestPoses(ctx.world).onTestMat,
+      pose: poses.onTestMat,
+      hand: ctx.operator.leftHand,
+      gripPoint: new Vector3(-0.043, 0.02, 0.02),
+      seconds: 1.2,
+      arcHeightM: 0.12,
+    },
+    ctx,
+  )
+  ctx.statusText = `${unitName(params)}: its motor behind it, leads toward the sockets`
+  yield* place(
+    {
+      object: parts.motor.group,
+      pose: poses.motorOnTestMat,
       hand: ctx.operator.rightHand,
-      gripPoint: new Vector3(0.043, 0.02, 0.02),
+      gripPoint: new Vector3(0, 0.014, 0.012),
       seconds: 1.2,
       arcHeightM: 0.12,
     },
@@ -112,7 +126,7 @@ function* flashFirmware(params: UnitParams, ctx: SimContext): SimTask {
 }
 
 function* connectMotor(params: UnitParams, ctx: SimContext): SimTask {
-  const bldc = getBldc(ctx)
+  const parts = getBldcParts(params, ctx)
   const board = boardOf(params, ctx)
   const { leftHand, rightHand } = ctx.operator
   ctx.statusText = `${unitName(params)}: USB-PD charger into the PWR socket`
@@ -124,7 +138,7 @@ function* connectMotor(params: UnitParams, ctx: SimContext): SimTask {
     },
     ctx,
   )
-  for (const [index, lead] of bldc.motorLeads.entries()) {
+  for (const [index, lead] of parts.motorLeads.entries()) {
     ctx.statusText = `${unitName(params)}: motor lead ${PHASE_NAMES[index]} into its 4 mm socket`
     yield* plugIn(
       { plug: lead.plug, hand: rightHand, port: board.motorSockets[index] },
@@ -134,7 +148,7 @@ function* connectMotor(params: UnitParams, ctx: SimContext): SimTask {
   ctx.statusText = `${unitName(params)}: encoder cable into J20`
   yield* plugIn(
     {
-      plug: bldc.encoderCable.plug,
+      plug: parts.encoderCable.boardPlug,
       hand: leftHand,
       port: board.encoderHeader,
     },
@@ -169,7 +183,6 @@ function* pressCap(
 }
 
 function* runMotorTest(params: UnitParams, ctx: SimContext): SimTask {
-  const bldc = getBldc(ctx)
   const parts = getBldcParts(params, ctx)
   const board = boardOf(params, ctx)
   const { rightHand } = ctx.operator
@@ -198,7 +211,7 @@ function* runMotorTest(params: UnitParams, ctx: SimContext): SimTask {
   yield* pressCap({ cap: parts.caps[4], hand: rightHand }, ctx)
   board.statusLed.material.color.setHex(BLDC_STATUS_LED_COLORS.running)
 
-  ctx.statusText = `${unitName(params)}: turning SPEED up, the motor spins and the encoder is read`
+  ctx.statusText = `${unitName(params)}: turning SPEED up, the motor spins and the magnet's angle is read`
   yield* grabObject({
     hand: rightHand,
     object: parts.knob,
@@ -206,7 +219,8 @@ function* runMotorTest(params: UnitParams, ctx: SimContext): SimTask {
     fingerCurl: 0.95,
     durationSeconds: 0.5,
   })
-  const { rotor } = bldc.rig
+  // The cap and its magnet are glued to the shaft, so they turn with the can.
+  const { rotor } = parts.motor
   const startRadians = rotor.rotation.y
   yield* tween({
     durationSeconds: SPIN_SECONDS,
@@ -254,28 +268,29 @@ function* runMotorTest(params: UnitParams, ctx: SimContext): SimTask {
 
 function* unplugAndIntoTray(params: UnitParams, ctx: SimContext): SimTask {
   const { world, operator } = ctx
-  const bldc = getBldc(ctx)
   const parts = getBldcParts(params, ctx)
   const board = boardOf(params, ctx)
   const bench = world.tables.qc_bench
+  const poses = getTestPoses(world)
+  // The motor's own plugs go back beside the motor and travel on with it.
   ctx.statusText = `${unitName(params)}: unplugging the encoder cable and the three motor leads`
   yield* unplug(
     {
-      plug: bldc.encoderCable.plug,
+      plug: parts.encoderCable.boardPlug,
       hand: operator.leftHand,
-      restParent: bench,
-      restPosition: bldc.encoderCable.restPosition,
+      restParent: parts.motor.group,
+      restPosition: BLDC_ENCODER_PLUG_STOW,
       restQuaternion: BLDC_REAR_PLUG_REST_QUATERNION,
     },
     ctx,
   )
-  for (const lead of [...bldc.motorLeads].reverse())
+  for (const lead of [...parts.motorLeads].reverse())
     yield* unplug(
       {
         plug: lead.plug,
         hand: operator.rightHand,
-        restParent: bench,
-        restPosition: lead.restPosition,
+        restParent: parts.motor.group,
+        restPosition: lead.stowPosition,
         restQuaternion: BLDC_REAR_PLUG_REST_QUATERNION,
       },
       ctx,
@@ -311,11 +326,22 @@ function* unplugAndIntoTray(params: UnitParams, ctx: SimContext): SimTask {
     container: world.readyRack,
     unitIndex: params.unitIndex,
   })
-  ctx.statusText = `${unitName(params)}: tested, into the passed tray`
+  ctx.statusText = `${unitName(params)}: tested, into the passed tray with its motor`
+  yield* place(
+    {
+      object: parts.motor.group,
+      pose: poses.motorInPassedTray(slotIndex),
+      hand: operator.rightHand,
+      gripPoint: new Vector3(0, 0.014, 0.012),
+      seconds: 1.2,
+      arcHeightM: 0.12,
+    },
+    ctx,
+  )
   yield* place(
     {
       object: parts.base.group,
-      pose: getTestPoses(world).inPassedTray(slotIndex),
+      pose: poses.inPassedTray(slotIndex),
       hand: operator.leftHand,
       gripPoint: new Vector3(-0.043, 0.02, 0.02),
       seconds: 1.2,
@@ -337,7 +363,9 @@ export function testBldcUnitInstantly(
     container: world.readyRack,
     unitIndex: params.unitIndex,
   })
-  snapTo(parts.base.group, getTestPoses(world).inPassedTray(slotIndex))
+  const poses = getTestPoses(world)
+  snapTo(parts.base.group, poses.inPassedTray(slotIndex))
+  snapTo(parts.motor.group, poses.motorInPassedTray(slotIndex))
   const unit = world.units[params.unitIndex]
   unit.stage = "tested"
   unit.nextStepIndex = 0
@@ -366,13 +394,13 @@ const step = (label: string, run: JobStep["run"]): JobStep => ({
  * Programming and test of a built controller. The RP2040 arrives blank, so
  * the first plug-in is also the firmware load: with no case opening for BOOT
  * or RESET, this relies on a blank chip starting as a USB drive. Then the
- * controller drives the lab's A2212 on its printed encoder holder.
+ * controller drives its own motor and reads the magnet on its shaft.
  */
 export const BLDC_TEST_STAGE: JobStage = {
   label: "Test",
   isPerUnit: true,
   steps: [
-    step("Controller onto the test mat", controllerOntoMat),
+    step("Controller and motor onto the test mat", controllerOntoMat),
     step("DATA in, load the firmware", flashFirmware),
     step("PWR, 3 motor leads, encoder cable", connectMotor),
     step("Power on, ARM, spin the motor", runMotorTest),

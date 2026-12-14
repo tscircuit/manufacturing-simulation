@@ -9,6 +9,11 @@ import {
 } from "lib/models/bldc-board-layout"
 import { createBldcControllerPcb } from "lib/models/bldc-controller-pcb"
 import { BLDC_CASE } from "lib/models/bldc-enclosure"
+import {
+  DISC_MAGNET,
+  ENCODER_HOLDER,
+  MAGNET_CAP,
+} from "lib/models/outrunner-motor"
 import { WHITE_MAILER_BOX } from "lib/models/white-mailer-box"
 import { ManufacturingSimulation } from "lib/simulation/manufacturing-simulation"
 import { getScenarioRows } from "lib/simulation/scenario-list"
@@ -51,14 +56,36 @@ test("plugs leave the board the right way: USB-C to the left, motor and encoder 
   expect(pcb.powerPort.position.z).toBeGreaterThan(pcb.dataPort.position.z)
 })
 
-test("the closed case with its knob fits the stand-in mailer", () => {
+test("the closed case with its knob, and the motor on its holder, fit the stand-in mailer", () => {
   const t = WHITE_MAILER_BOX.boardThicknessM
   expect(BLDC_CASE.widthM + 2 * BLDC_CASE.flangeReachM).toBeLessThan(
     WHITE_MAILER_BOX.lengthM - 2 * t,
   )
   expect(BLDC_CASE.depthM).toBeLessThan(WHITE_MAILER_BOX.widthM - 2 * t)
+  const clearHeightM =
+    WHITE_MAILER_BOX.heightM - 2 * t - WHITE_MAILER_BOX.lidFoamThicknessM
   expect(BLDC_CASE.knobBottomYM + BLDC_CASE.knobHeightM).toBeLessThan(
-    WHITE_MAILER_BOX.heightM - 2 * t - WHITE_MAILER_BOX.lidFoamThicknessM,
+    clearHeightM,
+  )
+  // Stand, 24 mm can and the 14 mm propeller shaft.
+  expect(ENCODER_HOLDER.standHeightM + 0.024 + 0.014).toBeLessThan(clearHeightM)
+})
+
+test("the encoder mount's numbers: the magnet stands on edge in its cap, 1.9 mm above the chip", () => {
+  // On edge, the 6 mm disc is as tall as its diameter and fills the cap below its 1 mm floor.
+  const magnetLowestM = MAGNET_CAP.magnetCenterBelowBaseM + DISC_MAGNET.radiusM
+  expect(magnetLowestM).toBeCloseTo(MAGNET_CAP.lengthM, 6)
+  expect(MAGNET_CAP.magnetCenterBelowBaseM - DISC_MAGNET.radiusM).toBeCloseTo(
+    MAGNET_CAP.topClearanceM + 0.001,
+    6,
+  )
+  // AS5047P: 1.1 mm tall, on the board's top face.
+  const chipTopBelowBaseM = ENCODER_HOLDER.boardTopBelowBaseM - 0.0011
+  expect(chipTopBelowBaseM - magnetLowestM).toBeCloseTo(0.0019, 6)
+  // The cap turns in the plate's hole with 1 mm all round.
+  expect(ENCODER_HOLDER.shaftHoleRadiusM - MAGNET_CAP.radiusM).toBeCloseTo(
+    0.001,
+    6,
   )
 })
 
@@ -82,6 +109,17 @@ test("the BLDC floor: four benches, the order's two panels, no kit fixtures, pri
   for (const parts of bldc.unitParts) {
     expect(parts.panel.group.parent).toBe(bldc.panelTray.group)
     expect(parts.caps).toHaveLength(5)
+    // Each controller has its own motor, holder, cap, magnet and encoder cable, all loose.
+    for (const part of [
+      parts.motor.group,
+      parts.holder.group,
+      parts.magnetCap,
+      parts.magnet,
+      parts.encoderCable.motorPlug.group,
+      parts.encoderCable.boardPlug.group,
+    ])
+      expect(part.parent).toBe(world.tables.assembly_bench)
+    expect(parts.motorLeads).toHaveLength(3)
   }
   // The kit's motors, spacers and jig are not on this bench; its screwdriver is.
   expect(world.spacerBasket.parent).not.toBe(world.tables.assembly_bench)
@@ -144,27 +182,54 @@ test(
       for (const cap of parts.caps) expect(cap.parent).toBe(parts.lid.group)
       expect(parts.knob.parent).toBe(base)
       expect(parts.knob.rotation.y).toBeCloseTo(0, 6)
-      // The panel is used up: rails in the scrap box, encoder board set aside.
+      // The panel is used up: rails in the scrap box, encoder board on the motor.
       expect(parts.panel.group.parent).toBeNull()
       expect(parts.panel.leftWaste.parent).toBe(bldc.scrapBox)
       expect(parts.panel.rightWaste.parent).toBe(bldc.scrapBox)
-      expect(parts.panel.encoderBoard.group.parent).toBe(
-        world.tables.assembly_bench,
+      // The motor: holder under its base on four screws, the magnet in its
+      // cap on the shaft, the encoder board on the posts on four more.
+      const motor = parts.motor.group
+      const encoderBoard = parts.panel.encoderBoard.group
+      expect(parts.holder.group.parent).toBe(motor)
+      expect(parts.holder.group.position.length()).toBeCloseTo(0, 6)
+      expect(parts.motorScrews).toHaveLength(4)
+      for (const screw of parts.motorScrews)
+        expect(screw.parent).toBe(parts.holder.group)
+      expect(parts.magnet.parent).toBe(parts.magnetCap)
+      // Glued to the shaft, so the magnet turns with the rotor.
+      expect(parts.magnetCap.parent).toBe(parts.motor.rotor)
+      expect(encoderBoard.parent).toBe(parts.holder.group)
+      expect(parts.encoderScrews).toHaveLength(4)
+      for (const screw of parts.encoderScrews)
+        expect(screw.parent).toBe(encoderBoard)
+      // The sensor sits on the shaft's axis, facing the magnet 1.9 mm away.
+      world.root.updateMatrixWorld(true)
+      const sensorAt = encoderBoard.localToWorld(
+        new Vector3(0, 0.0016, -0.0065),
       )
-      // Boxed with a cable, lid shut, in the outbound tote.
+      const magnetAt = parts.magnet.getWorldPosition(new Vector3())
+      const axis = new Vector3(0, 1, 0).transformDirection(motor.matrixWorld)
+      const offset = magnetAt.clone().sub(sensorAt)
+      const along = offset.dot(axis)
+      expect(offset.addScaledVector(axis, -along).length()).toBeLessThan(1e-5)
+      expect(along - DISC_MAGNET.radiusM - 0.0011).toBeCloseTo(0.0019, 5)
+      // The motor spun in its test.
+      expect(parts.motor.rotor.rotation.y).toBeGreaterThan(Math.PI * 2)
+      // Its cable stays in J30; its other end and the three leads are stowed on the motor.
+      expect(parts.encoderCable.motorPlug.group.parent).toBe(encoderBoard)
+      expect(parts.encoderCable.boardPlug.group.parent).toBe(motor)
+      for (const lead of parts.motorLeads)
+        expect(lead.plug.group.parent).toBe(motor)
+      // Boxed with its motor and a cable, lid shut, in the outbound tote.
       expect(base.parent).toBe(parts.box.group)
+      expect(motor.parent).toBe(parts.box.group)
       expect(parts.usbCable.parent).toBe(parts.box.group)
       expect(parts.box.lid.rotation.x).toBeCloseTo(0, 5)
       expect(parts.box.group.parent).toBe(bldc.outboundTote.group)
     }
     expect(bldc.scrap).toHaveLength(2 * BLDC_UNIT_COUNT)
-    // The test bench is left as it was found: every plug back at rest, switch off.
-    for (const plug of [
-      world.qcDataCable.plug,
-      world.qcPowerCable.plug,
-      bldc.encoderCable.plug,
-      ...bldc.motorLeads.map((lead) => lead.plug),
-    ])
+    // The test bench is left as it was found: both USB-C plugs back at rest.
+    for (const plug of [world.qcDataCable.plug, world.qcPowerCable.plug])
       expect(plug.group.parent).toBe(world.tables.qc_bench)
     expect(world.laptop.displayState).toBe("idle")
     // The outbound tote, by the door.
@@ -198,6 +263,10 @@ test(
         expect(parts.lid.group.parent).toBe(parts.base.group)
         expect(parts.panel.board.group.parent).toBe(parts.base.group)
         expect(parts.caseScrews).toHaveLength(4)
+        // And the same motor: encoder board on the holder, magnet on the shaft.
+        expect(parts.panel.encoderBoard.group.parent).toBe(parts.holder.group)
+        expect(parts.magnetCap.parent).toBe(parts.motor.rotor)
+        expect(parts.encoderScrews).toHaveLength(4)
       }
       simulation.startScenario("run_batch")
       simulation.runUntilIdle({ dtSeconds: 0.05, maxSeconds: 3000 })
