@@ -19,7 +19,7 @@ import type { ManufacturingWorld } from "lib/world/create-world"
 import { type Group, type Object3D, Vector3 } from "three"
 
 /** A rack or tote that shuttles units between two benches. */
-interface Shuttle {
+export interface Shuttle {
   /** The container, from the world. */
   get: (world: ManufacturingWorld) => {
     group: Group
@@ -69,7 +69,8 @@ export const TOTE_SHUTTLE: Shuttle = {
   nextPosition: SHIP_READY_BENCH_SPOTS.incomingTote,
 }
 
-function createShuttleSteps(params: {
+/** The carry and the return of one shuttle, each its own timing row. */
+export function createShuttleSteps(params: {
   shuttle: Shuttle
   carryLabel: string
   returnLabel: string

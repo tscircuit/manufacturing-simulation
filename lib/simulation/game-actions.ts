@@ -1,6 +1,7 @@
 import {
   assembleOneMotor,
   canAssembleAnother,
+  getMaxUnitCount,
   countUnitsAt,
   countWaitingUnits,
   getCarryWork,
@@ -28,7 +29,6 @@ import {
 } from "lib/job/screwdriver-motions"
 import { getBookletJob, getEnclosureJob, getTpuJob } from "lib/job/side-jobs"
 import {
-  BATCH_SIZE,
   getLayoutPlacements,
   TABLE_PLACEMENTS,
   type TableId,
@@ -147,6 +147,8 @@ function getOneAtATimeAssemblyActions(
   const { actions } = params
   const firstTable = ctx.jobPlan.lineTables[0]
   const isBareUnit = ctx.world.productLine === "bagged"
+  const isBldc = Boolean(ctx.world.bldc)
+  const maxUnitCount = getMaxUnitCount(ctx)
   const carry = getCarryWork({ tableId: firstTable }, ctx)
   if (carry)
     actions.carryAction = {
@@ -162,20 +164,28 @@ function getOneAtATimeAssemblyActions(
     if (!carry)
       actions.blockedReason =
         inRack === 0
-          ? "The rack is empty: build a motor on the other circle first"
-          : "The rack isn't on this bench"
+          ? isBldc
+            ? "The tray is empty: build a controller on the other circle first"
+            : "The rack is empty: build a motor on the other circle first"
+          : isBldc
+            ? "The tray isn't on this bench"
+            : "The rack isn't on this bench"
     return actions
   }
   if (!canAssembleAnother(ctx)) {
     actions.blockedReason = isBareUnit
-      ? `All ${BATCH_SIZE} boards are tested: carry the passed tray to bagging (R)`
-      : `All ${BATCH_SIZE} motors are built: take the rack to QC from the rack circle`
+      ? `All ${maxUnitCount} boards are tested: carry the passed tray to bagging (R)`
+      : isBldc
+        ? `All ${maxUnitCount} controllers are built: take the tray to the test bench from the tray circle`
+        : `All ${maxUnitCount} motors are built: take the rack to QC from the rack circle`
     return actions
   }
   actions.benchAction = {
     label: isBareUnit
       ? `Test a board (${inRack} passed)`
-      : `Assemble a motor (${inRack} in the rack)`,
+      : isBldc
+        ? `Build a controller (${inRack} in the tray)`
+        : `Assemble a motor (${inRack} in the rack)`,
     createTask: () => assembleOneMotor(ctx),
   }
   return actions

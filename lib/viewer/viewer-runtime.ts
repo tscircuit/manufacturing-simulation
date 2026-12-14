@@ -872,7 +872,8 @@ export class ViewerRuntime {
       isWorking: this.simulation.isTaskRunning && !this.simulation.isTaskPaused,
       printerLines: [
         ...[
-          ...ctx.world.printers,
+          // A line without a printer bench has no printers to report on.
+          ...(ctx.tableLayout.printer_bench ? ctx.world.printers : []),
           ...(ctx.world.integrated ? [ctx.world.integrated.tpuPrinter] : []),
         ].map(
           (printer) =>

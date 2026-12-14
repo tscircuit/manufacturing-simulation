@@ -1,8 +1,10 @@
+import { BLDC_UNIT_COUNT } from "lib/job/bldc-order"
 import type { ProductLine } from "lib/job/job-plan"
 import { SHIFT_MOTOR_COUNT, SHIFT_ORDERS } from "lib/job/shopify-orders"
 import {
   BARE_UNIT_TABLE_LAYOUT,
   BATCH_SIZE,
+  BLDC_TABLE_LAYOUT,
   INTEGRATED_TABLE_LAYOUT,
   KIT_TABLE_LAYOUT,
   WORK_TABLE,
@@ -50,6 +52,9 @@ export function ControlPanel(props: {
   children?: ReactNode
 }) {
   const tableHeightInches = Math.round(WORK_TABLE.topHeightM / 0.0254)
+  // The BLDC line's whole job is the order's assembled panels.
+  const fullBatchCount =
+    props.productLine === "bldc" ? BLDC_UNIT_COUNT : BATCH_SIZE
   return (
     <section className="panel ctl">
       <details open ref={props.detailsRef} onToggle={props.onToggle}>
@@ -63,7 +68,9 @@ export function ControlPanel(props: {
                 ? "Bare unit, bagged"
                 : props.productLine === "integrated"
                   ? "Integrated motor, Shopify orders"
-                  : "Line simulation"}
+                  : props.productLine === "bldc"
+                    ? "BLDC controller, double-sided"
+                    : "Line simulation"}
           </span>
         </summary>
         <div className="body">
@@ -140,10 +147,12 @@ export function ControlPanel(props: {
               <div className="seg">
                 <button
                   type="button"
-                  aria-pressed={props.jobUnitCount === BATCH_SIZE}
-                  onClick={() => props.onJobUnitCountChange(BATCH_SIZE)}
+                  aria-pressed={props.jobUnitCount === fullBatchCount}
+                  onClick={() => props.onJobUnitCountChange(fullBatchCount)}
                 >
-                  Full batch ({BATCH_SIZE})
+                  {props.productLine === "bldc"
+                    ? `JLCPCB order (${fullBatchCount})`
+                    : `Full batch (${fullBatchCount})`}
                 </button>
                 <button
                   type="button"
@@ -209,7 +218,7 @@ export function ControlPanel(props: {
               </button>
             </div>
           )}
-          {!props.robotLoading && (
+          {!props.robotLoading && props.productLine !== "bldc" && (
             <div className="grp stack">
               <span className="eyebrow">Equipment</span>
               <div className="row">
@@ -269,7 +278,9 @@ export function ControlPanel(props: {
                     ? BARE_UNIT_TABLE_LAYOUT
                     : props.productLine === "integrated"
                       ? INTEGRATED_TABLE_LAYOUT
-                      : KIT_TABLE_LAYOUT,
+                      : props.productLine === "bldc"
+                        ? BLDC_TABLE_LAYOUT
+                        : KIT_TABLE_LAYOUT,
                 ).filter(Boolean).length
               }{" "}
               × 6′ standing desks, {tableHeightInches}″ high

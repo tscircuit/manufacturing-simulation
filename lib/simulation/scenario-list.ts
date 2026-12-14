@@ -38,6 +38,8 @@ function getScenarioIds(ctx: SimContext): ScenarioId[] {
   const benches = (Object.keys(BENCH_SCENARIOS) as BenchScenarioId[]).filter(
     (scenarioId) => ctx.tableLayout[BENCH_SCENARIOS[scenarioId].tableId],
   )
+  // The BLDC line has no printer, label or laser bench to fetch from.
+  if (world.bldc) return ["run_batch", ...benches]
   const jobs: ScenarioId[] = world.integrated
     ? [
         "collect_enclosures",
@@ -60,7 +62,7 @@ function getBenchDetail(
     return `Nothing waiting yet: Run starts the line over with ${ctx.progress.unitCount} ready here`
   const waiting = countWaitingUnits({ tableId }, ctx)
   if (waiting > 0)
-    return `${plural({ count: waiting, word: ctx.world.integrated ? "motor" : "unit" })} waiting`
+    return `${plural({ count: waiting, word: ctx.world.integrated ? "motor" : ctx.world.bldc ? "controller" : "unit" })} waiting`
   return getFollowUp({ tableId }, ctx)?.row.step.label ?? "Work waiting"
 }
 
@@ -72,15 +74,19 @@ function getLabel(params: { scenarioId: ScenarioId }, ctx: SimContext): string {
     const bench = ctx.tableLayout[tableId]?.label ?? tableId
     return tableId === "ship_ready_bench" && world.integrated
       ? `${bench}: FedEx labels, out the door`
-      : tableId === "ship_ready_bench"
-        ? `${bench}: seal and ship`
-        : bench
+      : tableId === "ship_ready_bench" && world.bldc
+        ? `${bench}: outbound tote, out the door`
+        : tableId === "ship_ready_bench"
+          ? `${bench}: seal and ship`
+          : bench
   }
   switch (scenarioId) {
     case "run_batch":
       return world.integrated
         ? `Whole line: ${SHIFT_ORDERS.length} orders to FedEx`
-        : `Whole line: ${progress.unitCount === 1 ? "one motor" : `${progress.unitCount} motors`} to ship`
+        : world.bldc
+          ? `Whole line: ${progress.unitCount === 1 ? "one controller" : `${progress.unitCount} controllers`} to the door`
+          : `Whole line: ${progress.unitCount === 1 ? "one motor" : `${progress.unitCount} motors`} to ship`
     case "collect_enclosures":
       return "Fetch enclosures (P2S + H2S)"
     case "collect_tpu":

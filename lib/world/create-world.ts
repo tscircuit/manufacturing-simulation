@@ -1,8 +1,10 @@
+import { BLDC_UNIT_COUNT } from "lib/job/bldc-order"
 import type { ProductLine } from "lib/job/job-plan"
 import { getUnitInOrder, SHIFT_MOTOR_COUNT } from "lib/job/shopify-orders"
 import { MOTOR_IN_CRADLE_POSITION } from "lib/job/unit-poses"
 import {
   BARE_UNIT_TABLE_LAYOUT,
+  BLDC_TABLE_LAYOUT,
   BATCH_SIZE,
   INTEGRATED_TABLE_LAYOUT,
   KIT_TABLE_LAYOUT,
@@ -120,6 +122,13 @@ import {
   SCREWDRIVER_REST_QUATERNION,
   SHIP_READY_BENCH_SPOTS,
 } from "lib/world/bench-spots"
+import {
+  BLDC_QC_SPOTS,
+  BLDC_USB_PLUG_REST_QUATERNION,
+  type BldcBenches,
+  getBldcCables,
+  setUpBldcLine,
+} from "lib/world/bldc-benches"
 import {
   type IntegratedBenches,
   setUpIntegratedAssembly,
@@ -271,6 +280,8 @@ export interface ManufacturingWorld {
   labelPrinter: LabelPrinterState
   /** Integrated-motor line only: order boxes, TPU inserts, booklets, stickers and FedEx. */
   integrated: IntegratedBenches | null
+  /** BLDC controller line only: panels, printed case sets, the test motor and the outbound tote. */
+  bldc: BldcBenches | null
   /** Full kit only: the box laser and the UPC sticker printer. */
   uvLaser: UvLaserState | null
   thermalPrinter: ThermalPrinterState | null
@@ -537,17 +548,20 @@ function createQcCable(params: {
   return { cable, plug }
 }
 
-function populateQcBench(table: Group) {
+function populateQcBench(table: Group, params: { hasCradle?: boolean } = {}) {
   const spots = QC_BENCH_SPOTS
   const laptop = createQcLaptop()
   laptop.group.position.copy(spots.laptop)
-  const cradle = createQcCradle()
-  cradle.position.copy(spots.cradle)
   const chargingStation = createGanChargingStation()
   chargingStation.group.position.copy(spots.chargingStation)
   const readyRack = createMotorRack()
   readyRack.group.position.copy(spots.readyRack)
-  table.add(laptop.group, cradle, chargingStation.group, readyRack.group)
+  table.add(laptop.group, chargingStation.group, readyRack.group)
+  if (params.hasCradle ?? true) {
+    const cradle = createQcCradle()
+    cradle.position.copy(spots.cradle)
+    table.add(cradle)
+  }
   return {
     laptop,
     readyRack,
@@ -966,6 +980,20 @@ function populateIntegratedPackOutBench(table: Group) {
   }
 }
 
+/** Pack-out for the BLDC controller: just the tote. Its mailers and cables are set out by setUpBldcLine. */
+function populateBldcPackOutBench(table: Group) {
+  const packingTote = createPackingTote()
+  packingTote.group.position.copy(PACK_OUT_BENCH_SPOTS.tote)
+  table.add(packingTote.group)
+  return {
+    ...createUnusedKitParts(),
+    labelSheets: [],
+    packingTote,
+    bags: [],
+    fnskuSheets: [],
+  }
+}
+
 function populatePrinterBench(table: Group) {
   const spots = PRINTER_BENCH_SPOTS
   const p2s = createBambuPrinter("P2S")
@@ -1013,12 +1041,15 @@ export function createWorld(
   const productLine = params.productLine ?? "kit"
   const isBagged = productLine === "bagged"
   const isIntegrated = productLine === "integrated"
+  const isBldc = productLine === "bldc"
   const root = new Group()
   const layout = isBagged
     ? BARE_UNIT_TABLE_LAYOUT
     : isIntegrated
       ? INTEGRATED_TABLE_LAYOUT
-      : KIT_TABLE_LAYOUT
+      : isBldc
+        ? BLDC_TABLE_LAYOUT
+        : KIT_TABLE_LAYOUT
   const tableIds = Object.keys(TABLE_PLACEMENTS) as TableId[]
   const tables = Object.fromEntries(
     tableIds.map((tableId) => [
@@ -1029,7 +1060,13 @@ export function createWorld(
   // A bench missing from the layout (the bare-unit line's assembly bench) is
   // built but left off the floor.
   for (const tableId of tableIds) if (layout[tableId]) root.add(tables[tableId])
-  const assemblyBench = populateAssemblyBench(tables.assembly_bench, isBagged)
+  // The BLDC line builds no motors: the kit's assembly fixtures stay off its
+  // bench, and only the screwdriver is brought over.
+  const assemblyBench = populateAssemblyBench(
+    isBldc ? new Group() : tables.assembly_bench,
+    isBagged,
+  )
+  if (isBldc) tables.assembly_bench.add(assemblyBench.screwdriver.group)
   const enclosures = isIntegrated
     ? setUpIntegratedAssembly({
         table: tables.assembly_bench,
@@ -1037,7 +1074,7 @@ export function createWorld(
         spacerStock: assemblyBench.spacerStock,
       })
     : []
-  const qcBench = populateQcBench(tables.qc_bench)
+  const qcBench = populateQcBench(tables.qc_bench, { hasCradle: !isBldc })
   const testFixture = isBagged ? addQcTestMotor(tables.qc_bench) : null
   const bareUnitTrays = isBagged
     ? setUpBareUnitBenches({
@@ -1051,17 +1088,19 @@ export function createWorld(
     ? populateBaggingBench(tables.pack_out_bench)
     : isIntegrated
       ? populateIntegratedPackOutBench(tables.pack_out_bench)
-      : {
-          ...populatePackOutBench(tables.pack_out_bench),
-          bags: [],
-          fnskuSheets: [],
-        }
+      : isBldc
+        ? populateBldcPackOutBench(tables.pack_out_bench)
+        : {
+            ...populatePackOutBench(tables.pack_out_bench),
+            bags: [],
+            fnskuSheets: [],
+          }
   const carton = populateShipReadyBench(
     tables.ship_ready_bench,
     isBagged ? BAG_SHIPPING_CARTON : SHIPPING_CARTON,
   )
   // Orders ship in their own boxes: no Amazon carton on the bench.
-  if (isIntegrated) carton.group.removeFromParent()
+  if (isIntegrated || isBldc) carton.group.removeFromParent()
   const printerBench = populatePrinterBench(tables.printer_bench)
   if (isIntegrated)
     for (const printer of printerBench.printers) {
@@ -1078,16 +1117,39 @@ export function createWorld(
         enclosures,
       })
     : null
+  const bldc = isBldc
+    ? setUpBldcLine({
+        assemblyBench: tables.assembly_bench,
+        qcBench: tables.qc_bench,
+        packOutBench: tables.pack_out_bench,
+        shipReadyBench: tables.ship_ready_bench,
+      })
+    : null
+  if (bldc) {
+    // Its own trays replace the kit's ready rack, and both USB-C plugs wait
+    // on the controller's left, where its two sockets are.
+    qcBench.readyRack.group.removeFromParent()
+    for (const [cable, restPosition] of [
+      [qcBench.qcDataCable, BLDC_QC_SPOTS.dataPlugRest],
+      [qcBench.qcPowerCable, BLDC_QC_SPOTS.powerPlugRest],
+    ] as const) {
+      cable.plug.group.position.copy(restPosition)
+      cable.plug.group.quaternion.copy(BLDC_USB_PLUG_REST_QUATERNION)
+      cable.cable.slackOffset.set(-0.03, 0.02, 0)
+    }
+  }
   const labelPrinter = populateLabelBench(tables.label_bench)
   const uvLaser =
-    isBagged || isIntegrated
+    isBagged || isIntegrated || isBldc
       ? null
       : populateLaserBench({
           table: tables.laser_bench,
           boxes: packOutBench.boxes,
         })
   const thermalPrinter =
-    isBagged || isIntegrated ? null : addThermalPrinter(tables.pack_out_bench)
+    isBagged || isIntegrated || isBldc
+      ? null
+      : addThermalPrinter(tables.pack_out_bench)
   const cartonLabel = createCartonLabel()
   cartonLabel.group.visible = false
   labelPrinter.group.add(cartonLabel.group)
@@ -1104,11 +1166,11 @@ export function createWorld(
       spacer: null,
       longScrews: [],
       motorCable: null,
-      // Integrated motors share their order's box.
+      // Integrated motors share their order's box; a BLDC controller has its own plain mailer.
       box:
         integrated && unitIndex < SHIFT_MOTOR_COUNT
           ? integrated.orderBoxes[getUnitInOrder(unitIndex).orderIndex]
-          : packOutBench.boxes[unitIndex],
+          : (bldc?.unitParts[unitIndex]?.box ?? packOutBench.boxes[unitIndex]),
       usbCables: [
         packOutBench.coils[unitIndex * 2],
         packOutBench.coils[unitIndex * 2 + 1],
@@ -1126,11 +1188,16 @@ export function createWorld(
       booklet: null,
       shippingLabel: null,
     })
-    assemblyBench.motorFoamStand.occupants[unitIndex] = unitIndex
+    if (bldc) {
+      // Only the order's panels are on the bench, in the panel tray.
+      if (unitIndex < BLDC_UNIT_COUNT)
+        bldc.panelTray.occupants[unitIndex] = unitIndex
+    } else assemblyBench.motorFoamStand.occupants[unitIndex] = unitIndex
     if (bareUnitTrays) bareUnitTrays.untested.occupants[unitIndex] = unitIndex
   }
   const cables = [qcBench.qcDataCable.cable, qcBench.qcPowerCable.cable]
   if (testFixture) cables.push(testFixture.cable.cable)
+  if (bldc) cables.push(...getBldcCables(bldc))
   for (const cable of cables) root.add(cable.wire)
   root.updateMatrixWorld(true)
   return {
@@ -1138,9 +1205,13 @@ export function createWorld(
     root,
     tables,
     units,
-    motorFoamStand: assemblyBench.motorFoamStand,
-    finishedRack: bareUnitTrays?.untested ?? assemblyBench.finishedRack,
-    readyRack: bareUnitTrays?.passed ?? qcBench.readyRack,
+    // The BLDC line's trays stand in for the foam stand and the two racks.
+    motorFoamStand: bldc?.panelTray ?? assemblyBench.motorFoamStand,
+    finishedRack:
+      bldc?.finishedTray ??
+      bareUnitTrays?.untested ??
+      assemblyBench.finishedRack,
+    readyRack: bldc?.passedTray ?? bareUnitTrays?.passed ?? qcBench.readyRack,
     spacerHome: isBagged
       ? {
           station: STATIONS.packOut,
@@ -1180,6 +1251,7 @@ export function createWorld(
     uvLaser,
     thermalPrinter,
     integrated,
+    bldc,
     cables,
   }
 }

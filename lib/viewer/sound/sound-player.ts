@@ -156,6 +156,9 @@ export class SoundPlayer {
     // Every unit's motor, plus the bare-unit line's one test motor at QC.
     const rotors = world.units.map((unit) => unit.motor.rotor)
     if (world.testMotor) rotors.push(world.testMotor.rotor)
+    // The BLDC line's outrunners, one per controller.
+    if (world.bldc)
+      for (const parts of world.bldc.unitParts) rotors.push(parts.motor.rotor)
     for (const [index, rotor] of rotors.entries()) {
       const radians = rotor.rotation.y
       const previous = this.previousRotorRadians[index] ?? radians

@@ -1,3 +1,6 @@
+import { buildBldcUnitInstantly } from "lib/job/bldc-assembly-steps"
+import { packBldcUnitInstantly } from "lib/job/bldc-pack-steps"
+import { testBldcUnitInstantly } from "lib/job/bldc-test-steps"
 import { releaseSlot, reserveSlot } from "lib/job/container-slots"
 import {
   ENCLOSURE_BOLT_SEAT_Y_M,
@@ -455,7 +458,26 @@ export function setUpLineAt(
   const unitIndices = ctx.world.units
     .slice(0, ctx.progress.unitCount)
     .map((_, unitIndex) => unitIndex)
-  if (ctx.world.productLine === "bagged") {
+  if (ctx.world.bldc) {
+    // The same benches and containers as the kit, with the controller's own work.
+    if (depth >= 1) {
+      for (const unitIndex of unitIndices)
+        buildBldcUnitInstantly({ unitIndex }, ctx)
+      moveShuttle({ shuttle: FINISHED_RACK_SHUTTLE, toNextBench: true }, ctx)
+    }
+    if (depth >= 2) {
+      for (const unitIndex of unitIndices)
+        testBldcUnitInstantly({ unitIndex }, ctx)
+      moveShuttle({ shuttle: FINISHED_RACK_SHUTTLE, toNextBench: false }, ctx)
+      moveShuttle({ shuttle: READY_RACK_SHUTTLE, toNextBench: true }, ctx)
+    }
+    if (depth >= 3) {
+      for (const unitIndex of unitIndices)
+        packBldcUnitInstantly({ unitIndex }, ctx)
+      moveShuttle({ shuttle: READY_RACK_SHUTTLE, toNextBench: false }, ctx)
+      moveShuttle({ shuttle: TOTE_SHUTTLE, toNextBench: true }, ctx)
+    }
+  } else if (ctx.world.productLine === "bagged") {
     // No assembly bench: boards start in the untested tray at QC.
     if (depth >= 2) {
       for (const unitIndex of unitIndices)

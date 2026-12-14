@@ -1,3 +1,4 @@
+import { BLDC_UNIT_COUNT } from "lib/job/bldc-order"
 import { getBenchOf, getOccupants, hasFreeSlot } from "lib/job/container-slots"
 import {
   collectBooklets,
@@ -171,7 +172,9 @@ export function getWorkBlocker(item: WorkItem, ctx: SimContext): string | null {
     pack_out_bench: { container: world.packingTote, name: "tote" },
     ship_ready_bench: world.integrated
       ? { container: world.integrated.pickupTote, name: "FedEx pickup tote" }
-      : { container: world.carton, name: "Amazon carton" },
+      : world.bldc
+        ? { container: world.bldc.outboundTote, name: "outbound tote" }
+        : { container: world.carton, name: "Amazon carton" },
   }[
     item.plan.tableId as
       | "assembly_bench"
@@ -273,7 +276,9 @@ export function getCarryWork(
     const count = countIn(world.finishedRack)
     if (count > 0)
       return {
-        label: `Carry the rack to QC now (${count} assembled)`,
+        label: world.bldc
+          ? `Carry the tray to the test bench now (${count} built)`
+          : `Carry the rack to QC now (${count} assembled)`,
         item: item(carryFinishedRack),
       }
   }
@@ -287,7 +292,9 @@ export function getCarryWork(
         label:
           ctx.world.productLine === "bagged"
             ? `Carry the passed tray to bagging now (${count} passed)`
-            : `Carry the ready rack to pack-out now (${count} tested)`,
+            : world.bldc
+              ? `Carry the passed tray to pack-out now (${count} passed)`
+              : `Carry the ready rack to pack-out now (${count} tested)`,
         item: item(ctx.jobPlan.transferRows.carryReadyRack),
       }
     }
@@ -324,12 +331,16 @@ export function getCarryWork(
     }
   }
   if (params.tableId === "ship_ready_bench" && !world.isCartonShipped) {
-    const count = countIn(world.integrated?.pickupTote ?? world.carton)
+    const count = countIn(
+      world.integrated?.pickupTote ?? world.bldc?.outboundTote ?? world.carton,
+    )
     if (count > 0)
       return {
         label: world.integrated
           ? `Take the FedEx tote to the door now (${count} ${count === 1 ? "box" : "boxes"})`
-          : `Seal, label and ship the carton now (${count} boxes)`,
+          : world.bldc
+            ? `Take the outbound tote to the door now (${count} ${count === 1 ? "box" : "boxes"})`
+            : `Seal, label and ship the carton now (${count} boxes)`,
         item: item(ctx.jobPlan.transferRows.sealAndShip),
       }
     if (
@@ -378,7 +389,9 @@ export function* runWorkItem(item: WorkItem, ctx: SimContext): SimTask {
     const shipped = formatUnitCount(countUnitsAt({ stage: "shipped" }, ctx))
     ctx.statusText = ctx.world.integrated
       ? `${SHIFT_ORDERS.length} orders out for FedEx: ${shipped}. Cycle time ${formatSeconds(progress.cycleSeconds)}`
-      : `Carton shipped: ${shipped}. Cycle time ${formatSeconds(progress.cycleSeconds)}`
+      : ctx.world.bldc
+        ? `Boxed controllers at the door: ${shipped}. Cycle time ${formatSeconds(progress.cycleSeconds)}`
+        : `Carton shipped: ${shipped}. Cycle time ${formatSeconds(progress.cycleSeconds)}`
   }
 }
 
@@ -388,11 +401,17 @@ function isBetweenUnits(work: WorkItem | null, ctx: SimContext): boolean {
   return ctx.world.units[work.unitIndex].nextStepIndex === 0
 }
 
+/** The most units a job can have: a full batch, or the BLDC order's two assembled panels. */
+export function getMaxUnitCount(ctx: SimContext): number {
+  return ctx.world.bldc ? BLDC_UNIT_COUNT : BATCH_SIZE
+}
+
 /** Whether another motor can be added to a one-at-a-time job and built now. */
 export function canAssembleAnother(ctx: SimContext): boolean {
   const { progress } = ctx
   return (
-    countUnitsAt({ stage: "raw" }, ctx) > 0 || progress.unitCount < BATCH_SIZE
+    countUnitsAt({ stage: "raw" }, ctx) > 0 ||
+    progress.unitCount < getMaxUnitCount(ctx)
   )
 }
 
@@ -404,7 +423,7 @@ export function canAssembleAnother(ctx: SimContext): boolean {
 export function* assembleOneMotor(ctx: SimContext): SimTask {
   const { progress } = ctx
   if (countUnitsAt({ stage: "raw" }, ctx) === 0) {
-    if (progress.unitCount >= BATCH_SIZE) return
+    if (progress.unitCount >= getMaxUnitCount(ctx)) return
     progress.unitCount += 1
   }
   const first = getNextUnitWork({ tableId: ctx.jobPlan.lineTables[0] }, ctx)
@@ -426,6 +445,10 @@ export function* assembleOneMotor(ctx: SimContext): SimTask {
     return
   }
   const inRack = countUnitsAt({ stage: "assembled" }, ctx)
+  if (ctx.world.bldc) {
+    ctx.statusText = `${formatUnitCount(inRack)} built, in the tray. E on the green circle builds another; the amber circle takes the tray to the test bench.`
+    return
+  }
   ctx.statusText = `${formatUnitCount(inRack)} in the rack. E on the green circle builds another; the amber circle takes the rack to QC.`
 }
 

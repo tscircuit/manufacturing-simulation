@@ -26,8 +26,22 @@ export interface UnitStagePlan {
   rows: JobRow[]
 }
 
-/** Which product the line makes: the boxed full kit, or the bare unit in an ESD bag. */
-export type ProductLine = "kit" | "bagged" | "integrated"
+/**
+ * Which product the line makes: the boxed full kit, the bare unit in an ESD
+ * bag, the integrated motor, or the double-sided BLDC controller in its case.
+ */
+export type ProductLine = "kit" | "bagged" | "integrated" | "bldc"
+
+/** The carry and return steps of the three containers that move units between benches. */
+export type ShuttleSteps = Pick<
+  typeof TRANSFER_STEPS,
+  | "carryFinishedRack"
+  | "returnFinishedRack"
+  | "carryReadyRack"
+  | "returnReadyRack"
+  | "carryTote"
+  | "returnTote"
+>
 
 /** One-off moves between benches, by what they do. */
 export interface TransferRows {
@@ -63,6 +77,8 @@ export function createJobPlan(params: {
   packOutStage: JobStage
   loadCartonStage: JobStage
   sealAndShipStep: JobStep
+  /** Defaults to the kit's rack and tote moves; a line with its own containers names them here. */
+  transferSteps?: ShuttleSteps
 }): JobPlan {
   const rows: JobRow[] = []
   const addRow = (row: {
@@ -89,6 +105,7 @@ export function createJobPlan(params: {
       addRow({ step, runCount: BATCH_SIZE, isPerUnit: true }),
     ),
   })
+  const transferSteps = params.transferSteps ?? TRANSFER_STEPS
   // Rows are added in the order the timing table shows them.
   const assemblyStage =
     params.assemblyStage === undefined ? ASSEMBLY_STAGE : params.assemblyStage
@@ -101,10 +118,10 @@ export function createJobPlan(params: {
       })
     : null
   const carryFinishedRack = assembly
-    ? addRow({ step: TRANSFER_STEPS.carryFinishedRack, runCount: 1 })
+    ? addRow({ step: transferSteps.carryFinishedRack, runCount: 1 })
     : null
   const returnFinishedRack = assembly
-    ? addRow({ step: TRANSFER_STEPS.returnFinishedRack, runCount: null })
+    ? addRow({ step: transferSteps.returnFinishedRack, runCount: null })
     : null
   // Without an assembly bench, QC takes boards straight from raw.
   const qc = addUnitStage({
@@ -114,11 +131,11 @@ export function createJobPlan(params: {
     toStage: "tested",
   })
   const carryReadyRack = addRow({
-    step: TRANSFER_STEPS.carryReadyRack,
+    step: transferSteps.carryReadyRack,
     runCount: 1,
   })
   const returnReadyRack = addRow({
-    step: TRANSFER_STEPS.returnReadyRack,
+    step: transferSteps.returnReadyRack,
     runCount: null,
   })
   const packOut = addUnitStage({
@@ -127,8 +144,8 @@ export function createJobPlan(params: {
     fromStage: "tested",
     toStage: "packed",
   })
-  const carryTote = addRow({ step: TRANSFER_STEPS.carryTote, runCount: 1 })
-  const returnTote = addRow({ step: TRANSFER_STEPS.returnTote, runCount: null })
+  const carryTote = addRow({ step: transferSteps.carryTote, runCount: 1 })
+  const returnTote = addRow({ step: transferSteps.returnTote, runCount: null })
   const shipReady = addUnitStage({
     stage: params.loadCartonStage,
     tableId: "ship_ready_bench",

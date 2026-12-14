@@ -146,6 +146,18 @@ export const INTEGRATED_TABLE_LAYOUT: TableLayout = {
   tpu_bench: TABLE_PLACEMENTS.tpu_bench,
 }
 
+/**
+ * The BLDC controller line uses only the four line benches. Its boards come
+ * assembled from JLCPCB and its case parts arrive printed, so no printer,
+ * label or laser bench stands on the floor.
+ */
+export const BLDC_TABLE_LAYOUT: TableLayout = {
+  assembly_bench: TABLE_PLACEMENTS.assembly_bench,
+  qc_bench: placeOnLine({ lineOrder: 2, label: "Test bench" }),
+  pack_out_bench: TABLE_PLACEMENTS.pack_out_bench,
+  ship_ready_bench: TABLE_PLACEMENTS.ship_ready_bench,
+}
+
 /** Placements in a layout, for checking where the floor is free. */
 export function getLayoutPlacements(layout: TableLayout): TablePlacement[] {
   return Object.values(layout).filter(
