@@ -31,10 +31,16 @@ export function formatUnitCount(count: number): string {
 }
 
 export function formatSeconds(seconds: number): string {
-  if (seconds < 60) return `${seconds.toFixed(1)} s`
-  const minutes = Math.floor(seconds / 60)
-  const remainder = seconds % 60
-  return `${minutes}:${remainder < 10 ? "0" : ""}${remainder.toFixed(1)}`
+  // Round to tenths once up front so a value that rounds up across a 10 s or
+  // 60 s boundary is split and padded on the rounded number, not the raw one
+  // (59.97 -> "1:00.0" rather than "60.0 s", 69.97 -> "1:10.0" rather than
+  // "1:010.0", 119.96 -> "2:00.0" rather than "1:60.0").
+  const tenths = Math.round(seconds * 10)
+  if (tenths < 600) return `${(tenths / 10).toFixed(1)} s`
+  const minutes = Math.floor(tenths / 600)
+  const remainderTenths = tenths % 600
+  const remainder = (remainderTenths / 10).toFixed(1)
+  return `${minutes}:${remainderTenths < 100 ? "0" : ""}${remainder}`
 }
 
 /** One step for one unit (or a one-off move, with unit 0). */
