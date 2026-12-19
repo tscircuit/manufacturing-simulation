@@ -22,6 +22,7 @@ const SPEED_OPTIONS = [0.5, 1, 2, 4, 8, 16]
 
 export function ControlPanel(props: {
   robotLoading?: boolean
+  desktopRobot?: boolean
   robotOrderIndex?: number
   onRobotOrderChange?: (index: number) => void
   detailsRef: Ref<HTMLDetailsElement>
@@ -57,17 +58,49 @@ export function ControlPanel(props: {
           <span>
             <span className="eyebrow">2325 · Unit 322</span>
             <br />
-            {props.robotLoading
-              ? "Integrated motor + mobile robot"
-              : props.productLine === "bagged"
-                ? "Bare unit, bagged"
-                : props.productLine === "integrated"
-                  ? "Integrated motor, Shopify orders"
-                  : "Line simulation"}
+            {props.desktopRobot
+              ? "Desktop NEMA17 packing cell"
+              : props.robotLoading
+                ? "Integrated motor + mobile robot"
+                : props.productLine === "bagged"
+                  ? "Bare unit, bagged"
+                  : props.productLine === "integrated"
+                    ? "Integrated motor, Shopify orders"
+                    : "Line simulation"}
           </span>
         </summary>
         <div className="body">
-          {props.robotLoading ? (
+          {props.desktopRobot ? (
+            <>
+              <p className="muted help">
+                MG400-inspired fixed desktop arm: pick 1–3 tested motors from a
+                staged rack and load a pre-lined open box. NEMA17 motors,
+                enclosed cycloidal joints, level wrist and lead-screw jaws. A
+                person stages stock, then fits the upper TPU, closes and labels
+                the box. Simulation motion is illustrative; payload and cycle
+                time are unvalidated.
+              </p>
+              <p className="muted help">
+                <a
+                  href="https://tscircuit.com/imrishabh18/rp2040-motor-controller#files"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  RP2040 motor controllers
+                </a>{" "}
+                mount behind the motors inside covers.{" "}
+                <a
+                  href="https://tscircuit.com/MustafaMulla29/usb-pd-cm4-carrier#files"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  USB-PD CM4 carrier
+                </a>{" "}
+                stays in the base. Five motor channels need a reviewed power
+                expansion beyond the carrier’s four PD outputs.
+              </p>
+            </>
+          ) : props.robotLoading ? (
             <p className="muted help">
               Pack up to three queued orders. Collect adjacent motors from one
               dock, then handle the box, both TPU halves and lid from one
@@ -102,7 +135,9 @@ export function ControlPanel(props: {
           )}
           {props.robotOrderIndex !== undefined && (
             <label className="grp stack">
-              <span className="eyebrow">First order in run</span>
+              <span className="eyebrow">
+                {props.desktopRobot ? "Order" : "First order in run"}
+              </span>
               <select
                 aria-label="Robot order"
                 value={props.robotOrderIndex}
@@ -118,7 +153,9 @@ export function ControlPanel(props: {
                 ))}
               </select>
               <span className="muted">
-                Selecting an order stages up to three remaining orders.
+                {props.desktopRobot
+                  ? "Selecting an order restages this one desktop cycle."
+                  : "Selecting an order stages up to three remaining orders."}
               </span>
             </label>
           )}

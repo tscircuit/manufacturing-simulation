@@ -218,3 +218,12 @@ and HUD, one dock per work area and low clearance-based motor lifts.
 See [robot-order-build.md](docs/robot-order-build.md) for the 2020 frame schedule,
 direct-grip dimensions and physical validation limits. Printable fit coupons:
 [fit-parts.scad](cad/robot/fit-parts.scad).
+
+### Desktop robot concept
+
+Open **desktop-robot** in Cosmos (or `?line=desktop` in the ordinary app) for
+an MG400-inspired, fixed NEMA17 packing cell. It loads 1–3 finished motors
+from a staged rack into a pre-lined open box, then leaves finishing to a
+person. It uses the same factory floor and UI. See
+[desktop-robot.md](docs/desktop-robot.md) for the linked tscircuit hardware,
+controller power-channel constraint, motion assumptions and fabrication limits.
