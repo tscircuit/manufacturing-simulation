@@ -1,0 +1,55 @@
+{
+  "units": "Source meshes in millimetres; rendering scales CAD roots by 0.001",
+  "sources": {
+    "cg58.json": {
+      "repository": "https://github.com/tscircuit/cycloidal-gearbox",
+      "commit": "f1f78083a08e7d6edf00f7880cc14585f61f38cb",
+      "generator": "cycloidal.py / GearboxConfig(nema_frame=17)",
+      "cadqueryVersion": "2.7.0",
+      "ratio": 19,
+      "solids": 44,
+      "scope": "Nominal geometry only. Source requires fabrication fits, shaft retention, bearing retention and load qualification."
+    },
+    "nema17-motor.glb": {
+      "url": "https://github.com/tscircuit/core/blob/c896d046e117c8626ca0334bfcbf381ae7e24bc2/tests/assembly/fixtures/nema17-body40.glb.gz",
+      "model": "nema17_bodylength40mm_plainbackface",
+      "faceMm": 42.3,
+      "bodyLengthMm": 40,
+      "mountPitchMm": 31,
+      "shaftDiameterMm": 5,
+      "shaftLengthMm": 24,
+      "scope": "Published family CAD, not a measured owned-motor model."
+    },
+    "nema17-controller.glb": {
+      "package": "imrishabh18/rp2040-motor-controller",
+      "version": "1.0.58",
+      "releaseId": "80ef730e-0cf7-4fc8-bb3c-a308b3a2e830",
+      "file": "dist/index/circuit.json",
+      "packageUrl": "https://tscircuit.com/imrishabh18/rp2040-motor-controller#files"
+    },
+    "usb-pd-cm4-carrier.glb": {
+      "package": "MustafaMulla29/usb-pd-cm4-carrier",
+      "sourcePackageVersion": "0.2.6",
+      "releaseId": "9eab874f-0a4e-4a13-ba74-98774c61bcf3",
+      "file": "dist/index/circuit.json",
+      "sourceSha256": "6b3bd99e3bb28333dd014a24541d4fdac167e0a8c377e3bc8624c75713a3582c",
+      "packageUrl": "https://tscircuit.com/MustafaMulla29/usb-pd-cm4-carrier#files",
+      "cadObjects": 356,
+      "legacySocketResolution": "Same module-socket.obj obtained from this pinned release through package_files/download; the embedded legacy api.tscircuit.com URL returned 403."
+    }
+  },
+  "conversion": {
+    "tool": "circuit-json-to-gltf@0.0.143",
+    "boardTextures": false,
+    "components": "Published CAD placements and referenced component meshes; no hand-built board-envelope substitution."
+  },
+  "sha256": {
+    "nema17-motor.glb": "d4376d544067842232dbd4846e0a6c67592d329c0413638b86969b321badb346",
+    "cg58.json": "633bf25abdb99992b6109b9dc414c16e6afd6ac3fae0d44ec2c81c80d8368e9d",
+    "cg58-source.py": "dde99272ea99590b6296e6c830d193f99aaa7c011434a447c830c2bec994517e",
+    "cg58-validation.json": "1cf8ab716ae871ad5d344b586a1123c4e175d1e0e88f804a0ebae096c62c58ce",
+    "nema17-controller.glb": "48581b37659b3962a362b623bb8e4de3a8d115772cf96438e808da649cb61769",
+    "usb-pd-cm4-carrier.glb": "872aa68357c5d66b32143f2d1905cd6736520c3a2f62406aef842422f6efdaf7",
+    "CG58-README.md": "555fb564ae6a970004e83fa5437153c0ff902a816039b820510313f4ff11b535"
+  }
+}

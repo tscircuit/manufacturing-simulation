@@ -1,0 +1,39 @@
+{
+  "nominalOnly": true,
+  "motorFrontZmm": 0,
+  "gearboxTranslateZmm": 24,
+  "gearboxOutputFaceZmm": 40,
+  "motorShaftZmm": [
+    0,
+    24
+  ],
+  "eccentricEngagementZmm": [
+    6,
+    17
+  ],
+  "shaftDiameterMm": 5,
+  "motorRegisterMm": 22,
+  "nemaMountSquareMm": 31,
+  "rearBoardDatumZmm": -45,
+  "motorRearZmm": -40,
+  "pcbToRearNominalGapMm": 4.2,
+  "shoulderAndElbowOutputFaceXmm": 31.5,
+  "armBracketMm": 8,
+  "motherboardSourceBoundsMm": [
+    [
+      -47.6,
+      -4.8,
+      -51.6
+    ],
+    [
+      47.6,
+      11.8,
+      51.6
+    ]
+  ],
+  "motherboardDatumYmm": 17,
+  "motherboardFloorClearanceMm": 2.2,
+  "gravityJointTorqueQualification": false,
+  "exactOwnedMotorVerified": false,
+  "cadSource": "source-lock.json"
+}

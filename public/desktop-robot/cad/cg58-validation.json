@@ -1,0 +1,16 @@
+{
+  "parts": 44,
+  "valid_solids": true,
+  "assembled_collisions": [],
+  "profile_input_samples": 721,
+  "disc_phases": 2,
+  "ring_pin_tests": 28840,
+  "minimum_ring_gap_mm": 0.07999999999999052,
+  "maximum_ring_gap_mm": 0.08000007436299827,
+  "minimum_output_pin_gap_mm": 0.07999999999999907,
+  "spline_sample_deviation_mm": 0.0007911422264343264,
+  "spline_samples": 7600,
+  "ratio": -19,
+  "geometry_sha256": "dde99272ea99590b6296e6c830d193f99aaa7c011434a447c830c2bec994517e",
+  "scope": "Assembled OCC solid intersections; sampled analytic ring/output-pin clearance and CAD spline deviation over one input revolution. Nominal kinematics, not continuous rotational certification, strength/backlash/life or manufacturing qualification."
+}

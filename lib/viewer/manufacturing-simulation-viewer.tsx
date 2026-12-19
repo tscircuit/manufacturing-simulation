@@ -120,6 +120,9 @@ export function ManufacturingSimulationViewer(
           <ControlPanel
             robotLoading={hud.robotLoading}
             desktopRobot={hud.desktopRobot}
+            onRobotInspectChange={(value) =>
+              runtimeRef.current?.setRobotCadInspection(value)
+            }
             robotOrderIndex={hud.robotOrderIndex}
             onRobotOrderChange={(index) =>
               runtimeRef.current?.setRobotOrder(index)

@@ -1,5 +1,4 @@
 import { Group, Object3D, Quaternion, Vector3, Box3 } from "three"
-import { QC_BENCH_SPOTS, PACK_OUT_BENCH_SPOTS } from "lib/world/bench-spots"
 import { WORK_TABLE } from "lib/layout/station-layout"
 import {
   SHIFT_ORDERS,
@@ -7,33 +6,66 @@ import {
   getUnitInOrder,
 } from "lib/job/shopify-orders"
 import { WHITE_MAILER_BOX } from "lib/models/white-mailer-box"
+import { TPU_INSERT } from "lib/models/tpu-insert"
+import { updateFlexCable } from "lib/models/flex-cable"
 import { resetOperator } from "lib/operator/create-operator"
 import { updateOperatorPose } from "lib/operator/update-operator-pose"
 import { getStationStandPose } from "lib/layout/get-station-stand-pose"
+import { QC_BENCH_SPOTS, PACK_OUT_BENCH_SPOTS } from "lib/world/bench-spots"
 import { createBoxMesh, createStandardMaterial } from "lib/scene/primitives"
 import type { ManufacturingSimulation } from "lib/simulation/manufacturing-simulation"
 import type { HudSnapshot } from "lib/viewer/hud-snapshot"
 import type { Point } from "lib/robot-assistance/motor-loading"
 import { DESKTOP_ARM, solveDesktopArm } from "./kinematics"
-const TABLE = WORK_TABLE.topHeightM
-const vector = (p: Point) => new Vector3(...p)
+const TABLE = WORK_TABLE.topHeightM,
+  UP = new Vector3(0, 1, 0)
+const point = (v: Vector3) => v.toArray() as Point,
+  vec = (p: Point) => new Vector3(...p)
+export const DESKTOP_CELL = {
+  baseX: -0.78,
+  baseZ: 0,
+  fillX: -0.8,
+  fillZ: 0.21,
+  stackAlong: 0.8,
+  stackZ: 0.02,
+  maxBoxes: 3,
+  foamCompressedWidth: 0.085,
+} as const
+export interface CellPose {
+  position: Vector3
+  quaternion: Quaternion
+}
 type Move = {
-  kind: "arm" | "grip" | "release" | "check"
+  kind: "arm" | "grip" | "release" | "check" | "lid"
   label: string
   seconds: number
   target: Point
   opening: number
   toolYaw: number
+  during?: (t: number) => void
+  contact?: (t: number) => Point
   finish?: () => void
+  payloadId?: string
+  clearanceTop?: number
 }
-/** A staged desktop cell. It never drives or silently invents box erection / vision. */
+type Item = {
+  id: string
+  object: Object3D
+  grip: Vector3
+  width: number
+  foam?: boolean
+  sourcePose?: CellPose
+  onRelease?: () => void
+}
+/** Three staged orders; the fixed arm bridges the ends of the existing adjacent benches. */
 export class DesktopPackingSimulation {
   readonly additions = new Group()
   position: Point = [0, 0, 0]
   yaw = 0
   tool: Point = [0, 0, 0]
   toolYaw = 0
-  jawOpening = 0.054
+  jawOpening = 0.118
+  stripperStrokeM = 0
   wheelLeft = 0
   wheelRight = 0
   held: string | null = null
@@ -44,40 +76,264 @@ export class DesktopPackingSimulation {
   fault: string | null = null
   loaded = 0
   selectedOrder = 4
+  deliveredOrders: number[] = []
+  queueIndices: number[] = []
   actions: Move[] = []
   private heldObject: Object3D | null = null
   private gripOffset = new Vector3()
   private heldQuaternion = new Quaternion()
   private startTool: Point = [0, 0, 0]
-  private startOpening = 0.054
+  private startOpening = 0.118
   private startYaw = 0
+  private planned: Point = [0, 0, 0]
   constructor(readonly lab: ManufacturingSimulation) {
     this.reset()
   }
   get order() {
     return SHIFT_ORDERS[this.selectedOrder]
   }
-  get action() {
+  get action(): Move | undefined {
     return this.actions[this.actionIndex]
   }
   get complete() {
     return this.actionIndex >= this.actions.length
   }
   focus = () =>
-    vector(this.position).add(
-      new Vector3(0, 0.16, 0.15).applyAxisAngle(new Vector3(0, 1, 0), this.yaw),
+    vec(this.position).add(
+      new Vector3(0, 0.18, 0.12).applyAxisAngle(UP, this.yaw),
     )
   toWorld(local: Point): Point {
-    return vector(local)
-      .applyAxisAngle(new Vector3(0, 1, 0), this.yaw)
-      .add(vector(this.position))
-      .toArray() as Point
+    return point(
+      vec(local).applyAxisAngle(UP, this.yaw).add(vec(this.position)),
+    )
   }
   toLocal(world: Point): Point {
-    return vector(world)
-      .sub(vector(this.position))
-      .applyAxisAngle(new Vector3(0, 1, 0), -this.yaw)
-      .toArray() as Point
+    return point(
+      vec(world).sub(vec(this.position)).applyAxisAngle(UP, -this.yaw),
+    )
+  }
+  private pose(parent: Object3D, at: Vector3, q = new Quaternion()): CellPose {
+    return {
+      position: parent.localToWorld(at.clone()),
+      quaternion: parent.getWorldQuaternion(new Quaternion()).multiply(q),
+    }
+  }
+  private append(
+    label: string,
+    target: Point,
+    seconds: number,
+    opening = 0.064,
+    toolYaw = this.yaw,
+    kind: Move["kind"] = "arm",
+    extra: Partial<Move> = {},
+  ) {
+    try {
+      solveDesktopArm(this.toLocal(target))
+    } catch (error) {
+      throw new Error(`${label}: ${this.toLocal(target)} · ${error}`)
+    }
+    this.actions.push({
+      label,
+      target: [...target],
+      seconds,
+      opening,
+      toolYaw,
+      kind,
+      ...extra,
+    })
+    this.planned = [...target]
+  }
+  private route(
+    label: string,
+    target: Point,
+    opening: number,
+    yaw: number,
+    extra: Partial<Move> = {},
+  ) {
+    const a = this.toLocal(this.planned),
+      b = this.toLocal(target),
+      dx = b[0] - a[0],
+      dz = b[2] - a[2]
+    const t = Math.max(
+      0,
+      Math.min(1, -(a[0] * dx + a[2] * dz) / (dx * dx + dz * dz || 1)),
+    )
+    if (Math.hypot(a[0] + dx * t, a[2] + dz * t) < 0.105) {
+      const clearanceY = Math.max(a[1], b[1], 0.29)
+      this.append(
+        "Lift clear of fixed base",
+        this.toWorld([a[0], clearanceY, a[2]]),
+        0.8,
+        opening,
+        yaw,
+      )
+      this.append(
+        "Route around fixed base",
+        this.toWorld([0.19, clearanceY, -0.02]),
+        1.2,
+        opening,
+        yaw,
+      )
+      this.append(
+        "Curve around the shoulder",
+        this.toWorld([0.12, clearanceY, b[2] >= 0 ? 0.13 : -0.13]),
+        0.8,
+        opening,
+        yaw,
+      )
+      this.append(
+        "Clear base before lowering",
+        this.toWorld([b[0], clearanceY, b[2]]),
+        1.2,
+        opening,
+        yaw,
+      )
+    }
+    this.append(label, target, 1.4, opening, yaw, "arm", extra)
+  }
+  private transfer(
+    item: Item,
+    destination: CellPose,
+    parent: Object3D,
+    local: Vector3,
+    localQ = new Quaternion(),
+    obstacleTop = TABLE + 0.079,
+    toolYaw = this.yaw,
+  ) {
+    const object = item.object
+    object.updateWorldMatrix(true, true)
+    const source =
+        item.sourcePose?.position.clone() ??
+        object.getWorldPosition(new Vector3()),
+      rotation =
+        item.sourcePose?.quaternion.clone() ??
+        object.getWorldQuaternion(new Quaternion())
+    const offset = item.grip.clone().applyQuaternion(rotation)
+    const pick = source.clone().add(offset),
+      place = destination.position
+        .clone()
+        .add(item.grip.clone().applyQuaternion(destination.quaternion))
+    const bounds = new Box3().setFromObject(object),
+      drop = pick.y - bounds.min.y
+    const highY = Math.max(
+      pick.y + 0.025,
+      place.y + 0.025,
+      obstacleTop + drop + DESKTOP_ARM.clearance,
+    )
+    const ph = pick.clone()
+    ph.y = highY
+    const dh = place.clone()
+    dh.y = highY
+    const open = Math.min(0.118, item.width + 0.01),
+      grip = item.foam ? DESKTOP_CELL.foamCompressedWidth : item.width
+    // Retract vertically before lateral travel; every transfer is checked along its route at runtime.
+    const current = vec(this.planned)
+    current.y = highY
+    this.append(
+      `Clear work before ${item.id}`,
+      point(current),
+      0.8,
+      open,
+      toolYaw,
+    )
+    this.route(`Approach ${item.id}`, point(ph), open, toolYaw)
+    this.append(`Lower to ${item.id}`, point(pick), 0.8, open, toolYaw)
+    this.append(`Grip ${item.id}`, point(pick), 0.7, grip, toolYaw, "grip", {
+      during: item.foam
+        ? (t) =>
+            (object.scale.z =
+              1 -
+              (1 - DESKTOP_CELL.foamCompressedWidth / TPU_INSERT.widthM) * t)
+        : undefined,
+      finish: () => {
+        this.held = item.id
+        this.heldObject = object
+        this.gripOffset.copy(offset)
+        this.heldQuaternion.copy(rotation)
+        this.lab.ctx.world.root.attach(object)
+      },
+    })
+    this.append(
+      `Lift ${item.id} with rim clearance`,
+      point(ph),
+      1,
+      grip,
+      toolYaw,
+      "arm",
+      { payloadId: item.id, clearanceTop: obstacleTop },
+    )
+    this.route(`Transfer ${item.id}`, point(dh), grip, toolYaw, {
+      payloadId: item.id,
+      clearanceTop: obstacleTop,
+    })
+    this.append(`Place ${item.id}`, point(place), 1, grip, toolYaw)
+    const seatItem = () => {
+      parent.add(object)
+      object.position.copy(local)
+      object.quaternion.copy(localQ)
+      this.heldObject = null
+      this.held = null
+      item.onRelease?.()
+    }
+    if (item.foam) {
+      this.append(
+        `Seat ${item.id} under passive stripper`,
+        point(place),
+        0.5,
+        grip,
+        toolYaw,
+        "release",
+        { finish: seatItem },
+      )
+      const strip = place.clone()
+      strip.y += 0.032
+      this.append(
+        `Strip ${item.id} from fingers`,
+        point(strip),
+        1,
+        grip,
+        toolYaw,
+        "arm",
+        {
+          during: (t) => {
+            this.stripperStrokeM = 0.032 * t
+            // The insert expands only after finger tips clear its upper face.
+            const released = Math.max(0, (t - 0.94) / 0.06)
+            object.scale.z =
+              DESKTOP_CELL.foamCompressedWidth / TPU_INSERT.widthM +
+              (1 - DESKTOP_CELL.foamCompressedWidth / TPU_INSERT.widthM) *
+                released
+          },
+          finish: () => object.scale.set(1, 1, 1),
+        },
+      )
+      this.append(
+        `Withdraw narrow jaws above the rim`,
+        point(dh),
+        0.8,
+        grip,
+        toolYaw,
+        "arm",
+        { during: (t) => (this.stripperStrokeM = 0.032 * (1 - t)) },
+      )
+      this.append(`Open clear of the box`, point(dh), 0.5, open, toolYaw)
+    } else {
+      this.append(
+        `Release ${item.id}`,
+        point(place),
+        0.7,
+        open,
+        toolYaw,
+        "release",
+        {
+          finish: () => {
+            object.scale.set(1, 1, 1)
+            seatItem()
+          },
+        },
+      )
+      this.append(`Withdraw from ${item.id}`, point(dh), 0.8, open, toolYaw)
+    }
   }
   reset(orderIndex = this.selectedOrder) {
     if (!Number.isInteger(orderIndex) || !SHIFT_ORDERS[orderIndex])
@@ -85,218 +341,299 @@ export class DesktopPackingSimulation {
     this.selectedOrder = orderIndex
     this.actions = []
     this.actionIndex = this.actionSeconds = this.elapsed = this.loaded = 0
+    this.deliveredOrders = []
     this.held = null
     this.heldObject = null
     this.running = true
     this.fault = null
+    this.queueIndices = Array.from(
+      { length: Math.min(3, SHIFT_ORDERS.length - orderIndex) },
+      (_, i) => orderIndex + i,
+    )
     this.additions.clear()
     this.additions.removeFromParent()
     this.lab.startAt("pack_out")
     this.lab.setMode("simulation")
-    const { world, tableLayout, operator } = this.lab.ctx
-    const integrated = world.integrated
+    const { world, tableLayout, operator } = this.lab.ctx,
+      integrated = world.integrated
     if (!integrated) throw new Error("Integrated line required")
-    // Restage loose packing stock off the desktop work envelope, retaining its native assets.
+    const pack = world.tables.pack_out_bench,
+      ship = world.tables.ship_ready_bench
     world.tables.qc_bench.add(world.readyRack.group)
     world.readyRack.group.position.copy(QC_BENCH_SPOTS.readyRack)
     world.readyRack.group.quaternion.identity()
-    world.tables.ship_ready_bench.add(world.packingTote.group)
+    ship.add(world.packingTote.group)
     world.packingTote.group.position.copy(PACK_OUT_BENCH_SPOTS.tote)
     world.packingTote.group.quaternion.identity()
-    const bench = world.tables.pack_out_bench
-    bench.updateWorldMatrix(true, true)
-    this.position = bench
-      .localToWorld(new Vector3(0, TABLE, DESKTOP_ARM.baseOnBench[2]))
-      .toArray() as Point
+    this.position = point(
+      pack.localToWorld(
+        new Vector3(DESKTOP_CELL.baseX, TABLE, DESKTOP_CELL.baseZ),
+      ),
+    )
     this.yaw = tableLayout.pack_out_bench!.ccwYawRadians
     world.root.add(this.additions)
-    // Preserve the factory's table, human and layout. Only the packing bench is staged.
     integrated.orderBoxes.forEach((b) => (b.group.visible = false))
     integrated.tpuInserts.forEach((p) => {
-      p.insert.lower.visible = false
-      p.insert.upper.visible = false
+      p.insert.lower.visible = p.insert.upper.visible = false
     })
     integrated.lidStickerSheets.forEach((s) => (s.group.visible = false))
     integrated.booklets.forEach((b) => (b.visible = false))
-    const box = integrated.orderBoxes[orderIndex]
-    bench.add(box.group)
-    box.group.position.set(0.18, TABLE, 0.08)
-    box.group.quaternion.identity()
-    box.group.visible = true
-    box.lid.rotation.x = WHITE_MAILER_BOX.lidOpenRadians
-    const insert = integrated.tpuInserts[orderIndex].insert
-    box.group.add(insert.lower)
-    insert.lower.position.set(0, WHITE_MAILER_BOX.boardThicknessM, 0)
-    insert.lower.quaternion.identity()
-    insert.lower.visible = true
-    // Upper insert is left staged for the human; the robot only fills the lower cradle.
-    bench.add(insert.upper)
-    insert.upper.position.set(0.55, TABLE, 0.15)
-    insert.upper.quaternion.identity()
-    insert.upper.visible = true
+    world.labelSheets.forEach((s, i) => {
+      world.tables.label_bench.add(s.group)
+      s.group.position.set(-0.5, TABLE + 0.002 + i * 0.001, 0.24)
+    })
     const material = createStandardMaterial({ color: 0x267b70, roughness: 0.8 })
-    const fixture = (name: string, size: Point, at: Point) => {
-      const mesh = createBoxMesh({ size, position: at, material })
-      mesh.name = name
-      bench.add(mesh)
-      this.additions.attach(mesh)
-    }
-    fixture(
-      "Desktop cell source rack",
-      [0.105, 0.008, 0.3],
-      [-0.215, TABLE + 0.004, 0.06],
-    )
-    // Fixed locating walls contact the box at its base; no floating trays or fork mechanism.
-    fixture(
-      "Box nest left stop",
-      [0.008, 0.008, 0.11],
-      [0.18 - 0.096, TABLE + 0.004, 0.08],
-    )
-    fixture(
-      "Box nest front stop",
-      [0.185, 0.008, 0.008],
-      [0.18, TABLE + 0.004, 0.138],
-    )
-    let planned = this.toWorld([0, 0.18, 0.2])
-    this.tool = [...planned]
-    this.toolYaw = this.yaw
-    this.jawOpening = 0.054
-    const append = (
-      label: string,
-      target: Point,
-      seconds: number,
-      opening = 0.054,
-      toolYaw = this.yaw,
-      kind: Move["kind"] = "arm",
-      finish?: () => void,
+    const fixture = (
+      parent: Object3D,
+      name: string,
+      size: Point,
+      at: Point,
     ) => {
-      solveDesktopArm(this.toLocal(target))
-      this.actions.push({
-        label,
-        target: [...target],
-        seconds,
-        opening,
-        toolYaw,
-        kind,
-        finish,
-      })
-      planned = [...target]
+      const m = createBoxMesh({ size, position: at, material })
+      m.name = name
+      parent.add(m)
+      this.additions.attach(m)
     }
-    append(
-      `Read staged order ${this.order.orderNumber}: ${this.order.motorCount} ${this.order.color} motors`,
-      planned,
-      1,
-      0.054,
-      this.yaw,
-      "check",
+    fixture(
+      pack,
+      "Motor rack for six staged finished products",
+      [0.12, 0.008, 0.3],
+      [-0.63, TABLE + 0.004, 0.09],
     )
-    const motors = world.units
-      .slice(0, SHIFT_MOTOR_COUNT)
-      .filter((_, i) => getUnitInOrder(i).orderIndex === orderIndex)
-    for (const [i, unit] of motors.entries()) {
-      const seat = insert.motorSpots[i]
-      world.root.updateWorldMatrix(true, true)
-      const destination = seat.getWorldPosition(new Vector3())
-      const rotation = seat.getWorldQuaternion(new Quaternion())
-      // Put a tested, fully assembled motor in a known rack location, axis already horizontal.
-      bench.add(unit.motor.group)
-      unit.motor.group.quaternion.copy(
-        bench.getWorldQuaternion(new Quaternion()).invert().multiply(rotation),
-      )
-      unit.motor.group.position.set(-0.215, TABLE + 0.023, 0.125 - i * 0.085)
-      unit.motor.group.visible = true
-      world.root.updateWorldMatrix(true, true)
-      let bounds = new Box3().setFromObject(unit.motor.group)
-      unit.motor.group.position.y += TABLE + 0.01 - bounds.min.y
-      world.root.updateWorldMatrix(true, true)
-      bounds = new Box3().setFromObject(unit.motor.group)
-      const source = unit.motor.group.getWorldPosition(new Vector3())
-      // Pinch the metal body 20 mm back from its mounting face, with pads centred on its side faces.
-      const offset = new Vector3(0, 0.02, 0)
-        .applyQuaternion(rotation)
-        .add(new Vector3(0, 0.012, 0))
-      const pick = source.clone().add(offset)
-      const place = destination.clone().add(offset)
-      fixture(
-        `Rack saddle ${i + 1}`,
-        [0.052, 0.01, 0.065],
-        [-0.215, TABLE + 0.005, 0.125 - i * 0.085],
-      )
-      const pickHigh = pick.clone()
-      const placeHigh = place.clone()
-      const transferY = Math.max(
-        bounds.max.y + 0.016,
-        box.group.getWorldPosition(new Vector3()).y +
-          WHITE_MAILER_BOX.heightM +
-          0.016,
-      )
-      pickHigh.y = placeHigh.y = transferY
-      // TCP is jaw-pad centre: the jaw tip extends 16 mm lower. Payload extends farther.
-      const payloadDrop = Math.max(0, pick.y - bounds.min.y)
-      pickHigh.y = placeHigh.y = Math.max(
-        transferY,
-        box.group.getWorldPosition(new Vector3()).y +
-          WHITE_MAILER_BOX.heightM +
-          payloadDrop +
-          DESKTOP_ARM.clearance,
-      )
-      append(`Approach rack motor ${i + 1}`, pickHigh.toArray() as Point, 1.4)
-      append(`Lower to metal body ${i + 1}`, pick.toArray() as Point, 0.8)
-      append(
-        `Grip motor ${i + 1} with padded jaws`,
-        pick.toArray() as Point,
-        0.6,
-        0.0423,
-        this.yaw,
-        "grip",
-        () => {
-          this.held = `motor ${i + 1}`
-          this.heldObject = unit.motor.group
-          this.gripOffset.copy(offset)
-          this.heldQuaternion.copy(rotation)
-          world.root.attach(unit.motor.group)
-        },
-      )
-      append(
-        `Lift motor ${i + 1} just above the box rim`,
-        pickHigh.toArray() as Point,
-        1,
-        0.0423,
-      )
-      append(
-        `Transfer motor ${i + 1} over its TPU pocket`,
-        placeHigh.toArray() as Point,
-        1.6,
-        0.0423,
-      )
-      append(
-        `Seat motor ${i + 1} in lower TPU cradle`,
-        place.toArray() as Point,
-        1,
-        0.0423,
-      )
-      append(
-        `Release motor ${i + 1}`,
-        place.toArray() as Point,
-        0.6,
-        0.054,
-        this.yaw,
-        "release",
-        () => {
-          insert.lower.attach(unit.motor.group)
-          unit.motor.group.position.copy(seat.position)
-          unit.motor.group.quaternion.copy(seat.quaternion)
-          this.heldObject = null
-          this.held = null
-          this.loaded++
-        },
-      )
-      append(`Withdraw empty jaws ${i + 1}`, placeHigh.toArray() as Point, 0.9)
+    fixture(
+      pack,
+      "Fill station locating stop",
+      [0.184, 0.008, 0.008],
+      [DESKTOP_CELL.fillX, TABLE + 0.004, DESKTOP_CELL.fillZ + 0.058],
+    )
+    fixture(
+      ship,
+      "Shipping-stack back stop",
+      [0.2, 0.008, 0.008],
+      [0.8, TABLE + 0.004, -0.038],
+    )
+    const fillLocal = new Vector3(
+        DESKTOP_CELL.fillX,
+        TABLE,
+        DESKTOP_CELL.fillZ,
+      ),
+      fillPose = this.pose(pack, fillLocal)
+    const boxStock = [
+      [-0.8, 0.25],
+      [-0.51, 0.26],
+      [-0.8, -0.25],
+    ] as const
+    let sourceIndex = 0
+    for (const [slot, index] of this.queueIndices.entries()) {
+      const order = SHIFT_ORDERS[index],
+        box = integrated.orderBoxes[index],
+        pair = integrated.tpuInserts[index].insert
+      pack.add(box.group)
+      box.group.visible = true
+      box.group.position.set(boxStock[slot][0], TABLE, boxStock[slot][1])
+      box.group.quaternion.identity()
+      box.lid.rotation.x = -Math.PI
+      for (const [foam, upper] of [
+        [pair.lower, false],
+        [pair.upper, true],
+      ] as const) {
+        pack.add(foam)
+        foam.visible = true
+        foam.scale.set(1, 1, 1)
+        foam.quaternion.identity()
+        foam.position.set(
+          upper ? -0.66 : -0.48,
+          TABLE +
+            (this.queueIndices.length - slot - 1) * TPU_INSERT.halfHeightM,
+          upper ? -0.23 : -0.22,
+        )
+      }
+      for (const [i, unit] of world.units
+        .slice(0, SHIFT_MOTOR_COUNT)
+        .filter((_, i) => getUnitInOrder(i).orderIndex === index)
+        .entries()) {
+        pack.add(unit.motor.group)
+        unit.motor.group.visible = true
+        unit.motor.group.quaternion.copy(pair.motorSpots[i].quaternion)
+        const x = sourceIndex % 2 === 0 ? -0.65 : -0.59,
+          z = -0.11 + Math.floor(sourceIndex / 2) * 0.1
+        sourceIndex++
+        unit.motor.group.position.set(x, TABLE + 0.03, z)
+        world.root.updateWorldMatrix(true, true)
+        const bounds = new Box3().setFromObject(unit.motor.group)
+        const center = pack.worldToLocal(bounds.getCenter(new Vector3()))
+        unit.motor.group.position.z += z - center.z
+        unit.motor.group.position.y += TABLE + 0.01 - bounds.min.y
+        fixture(
+          pack,
+          `${order.orderNumber} tested motor saddle`,
+          [0.052, 0.01, 0.065],
+          [x, TABLE + 0.005, z],
+        )
+      }
     }
-    append(
-      "Park clear: human fits upper TPU, closes and labels box",
-      this.toWorld([0, 0.18, 0.2]),
-      1.4,
+    this.tool = this.planned = this.toWorld([0, 0.17, 0.2])
+    this.toolYaw = this.yaw
+    this.jawOpening = 0.118
+    this.stripperStrokeM = 0
+    for (const [slot, index] of this.queueIndices.entries()) {
+      const order = SHIFT_ORDERS[index],
+        box = integrated.orderBoxes[index],
+        pair = integrated.tpuInserts[index].insert
+      this.append(
+        `Read ${order.orderNumber}: ${order.motorCount} ${order.color} motors + matching TPU pair`,
+        this.planned,
+        1,
+        0.118,
+        this.yaw,
+        "check",
+      )
+      this.transfer(
+        {
+          id: `${order.orderNumber} empty open box`,
+          object: box.group,
+          grip: new Vector3(0, 0.04, 0),
+          width: 0.108,
+        },
+        fillPose,
+        pack,
+        fillLocal,
+        new Quaternion(),
+        TABLE + 0.065,
+        this.yaw - Math.PI / 2,
+      )
+      const lowerLocal = new Vector3(0, 0.003, 0),
+        lowerPose = {
+          position: fillPose.position.clone().add(lowerLocal),
+          quaternion: fillPose.quaternion.clone(),
+        }
+      this.transfer(
+        {
+          id: `${order.motorCount}-motor lower TPU for ${order.orderNumber}`,
+          object: pair.lower,
+          grip: new Vector3(0, 0.0187, 0),
+          width: 0.0986,
+          foam: true,
+        },
+        lowerPose,
+        box.group,
+        lowerLocal,
+        new Quaternion(),
+        TABLE + 0.079,
+        this.yaw - Math.PI / 2,
+      )
+      const units = world.units
+        .slice(0, SHIFT_MOTOR_COUNT)
+        .filter((_, i) => getUnitInOrder(i).orderIndex === index)
+      for (const [i, unit] of units.entries()) {
+        const seat = pair.motorSpots[i],
+          dest = {
+            position: seat.position
+              .clone()
+              .applyQuaternion(fillPose.quaternion)
+              .add(lowerPose.position),
+            quaternion: fillPose.quaternion.clone().multiply(seat.quaternion),
+          }
+        this.transfer(
+          {
+            id: `${order.orderNumber} motor ${i + 1}`,
+            object: unit.motor.group,
+            grip: new Vector3(0, 0.02, 0).add(
+              new Vector3(0, 0.012, 0).applyQuaternion(
+                dest.quaternion.clone().invert(),
+              ),
+            ),
+            width: 0.0423,
+            onRelease: () => this.loaded++,
+          },
+          dest,
+          pair.lower,
+          seat.position,
+          seat.quaternion,
+          TABLE + 0.079,
+        )
+      }
+      const upperLocal = new Vector3(0, 0.003 + TPU_INSERT.halfHeightM, 0),
+        upperPose = {
+          position: fillPose.position.clone().add(upperLocal),
+          quaternion: fillPose.quaternion.clone(),
+        }
+      this.transfer(
+        {
+          id: `${order.motorCount}-motor upper TPU for ${order.orderNumber}`,
+          object: pair.upper,
+          grip: new Vector3(0, 0.0187, 0),
+          width: 0.0986,
+          foam: true,
+        },
+        upperPose,
+        box.group,
+        upperLocal,
+        new Quaternion(),
+        TABLE + 0.079,
+        this.yaw - Math.PI / 2,
+      )
+      const lidPoint = (t: number) => {
+        const a = -Math.PI * (1 - t)
+        return point(
+          new Vector3(
+            0,
+            0.079 - Math.sin(a) * 0.08 + 0.01,
+            -0.054 + Math.cos(a) * 0.08,
+          )
+            .applyQuaternion(fillPose.quaternion)
+            .add(fillPose.position),
+        )
+      }
+      this.route(
+        `Approach ${order.orderNumber} pre-creased lid`,
+        lidPoint(0),
+        0.02,
+        this.yaw,
+      )
+      this.append(
+        `Guide ${order.orderNumber} lid shut (unsealed)`,
+        lidPoint(1),
+        3,
+        0.02,
+        this.yaw,
+        "lid",
+        {
+          contact: lidPoint,
+          during: (t) => (box.lid.rotation.x = -Math.PI * (1 - t)),
+        },
+      )
+      const high = vec(this.planned)
+      high.y = TABLE + 0.16
+      this.append("Retract from closed lid", point(high), 0.8, 0.064)
+      const stackLocal = new Vector3(
+          DESKTOP_CELL.stackAlong,
+          TABLE + slot * WHITE_MAILER_BOX.heightM,
+          DESKTOP_CELL.stackZ,
+        ),
+        stackPose = this.pose(ship, stackLocal)
+      this.transfer(
+        {
+          id: `${order.orderNumber} filled box to stack level ${slot + 1}`,
+          sourcePose: fillPose,
+          object: box.group,
+          grip: new Vector3(0, 0.04, 0),
+          width: 0.108,
+          onRelease: () => this.deliveredOrders.push(index),
+        },
+        stackPose,
+        ship,
+        stackLocal,
+        new Quaternion(),
+        TABLE + slot * WHITE_MAILER_BOX.heightM,
+        this.yaw - Math.PI / 2,
+      )
+    }
+    this.route(
+      "Park clear of the shipping stack",
+      this.toWorld([0, 0.17, 0.2]),
+      0.118,
+      this.yaw,
     )
     this.startTool = [...this.tool]
     this.startOpening = this.jawOpening
@@ -307,34 +644,47 @@ export class DesktopPackingSimulation {
     )
     resetOperator({ operator, ...human })
     updateOperatorPose(operator, 1 / 60)
+    this.syncCables()
+  }
+  private syncCables() {
+    // Native wires are world-space tubes: reparenting a motor alone leaves old ghost loops behind.
+    const world = this.lab.ctx.world
+    for (const unit of world.units)
+      if (unit.motorCable) {
+        let visible = true
+        for (let o: Object3D | null = unit.motor.group; o; o = o.parent)
+          visible &&= o.visible
+        unit.motorCable.cable.wire.visible = visible
+      }
+    for (const cable of world.cables) updateFlexCable(cable)
   }
   step(dt: number) {
     if (!Number.isFinite(dt) || dt < 0) throw new Error("Invalid time step")
     if (!this.running || this.complete || this.fault) return
     let remaining = dt
     while (remaining > 1e-9 && this.action) {
-      const a = this.action
-      const delta = Math.min(remaining, a.seconds - this.actionSeconds)
-      this.actionSeconds += delta
-      this.elapsed += delta
-      remaining -= delta
-      const t = this.actionSeconds / a.seconds
-      const eased = t * t * (3 - 2 * t)
-      this.tool = this.startTool.map(
-        (v, i) => v + (a.target[i] - v) * eased,
-      ) as Point
-      this.jawOpening =
-        this.startOpening + (a.opening - this.startOpening) * eased
-      this.toolYaw = this.startYaw + (a.toolYaw - this.startYaw) * eased
+      const a = this.action,
+        d = Math.min(remaining, a.seconds - this.actionSeconds)
+      this.actionSeconds += d
+      this.elapsed += d
+      remaining -= d
+      const t = this.actionSeconds / a.seconds,
+        s = t * t * (3 - 2 * t)
+      this.tool = a.contact
+        ? a.contact(s)
+        : (this.startTool.map((v, i) => v + (a.target[i] - v) * s) as Point)
+      this.jawOpening = this.startOpening + (a.opening - this.startOpening) * s
+      this.toolYaw = this.startYaw + (a.toolYaw - this.startYaw) * s
       try {
         solveDesktopArm(this.toLocal(this.tool))
       } catch (e) {
-        this.fault = String(e)
+        this.fault = `${a.label}: ${e}`
         this.running = false
         return
       }
+      a.during?.(s)
       if (this.heldObject) {
-        this.heldObject.position.copy(vector(this.tool).sub(this.gripOffset))
+        this.heldObject.position.copy(vec(this.tool).sub(this.gripOffset))
         this.heldObject.quaternion.copy(this.heldQuaternion)
       }
       if (this.actionSeconds >= a.seconds - 1e-9) {
@@ -346,6 +696,7 @@ export class DesktopPackingSimulation {
         this.startYaw = this.toolYaw
       }
     }
+    this.syncCables()
   }
   selectScenario() {
     if (this.complete || this.fault) this.reset()
@@ -364,11 +715,14 @@ export class DesktopPackingSimulation {
       robotOrderIndex: this.selectedOrder,
       mode: "simulation",
       productLine: "integrated",
-      jobUnitCount: this.order.motorCount,
+      jobUnitCount: this.queueIndices.reduce(
+        (n, i) => n + SHIFT_ORDERS[i].motorCount,
+        0,
+      ),
       statusText:
         this.fault ??
         (this.complete
-          ? `${this.loaded} motors loaded · human finishing required`
+          ? `${this.deliveredOrders.length} filled boxes stacked for shipping-carton packing`
           : (this.action?.label ?? "Ready")),
       steps: this.actions.map((a, i) => ({
         label: a.label,
@@ -398,16 +752,17 @@ export class DesktopPackingSimulation {
       printedLabelSheets: 0,
       spacersInBasket: 0,
       printerLines: [
-        `${this.order.orderNumber} · ${this.loaded}/${this.order.motorCount} ${this.order.color} motors loaded`,
-        "Staged rack + open box + lower TPU · fixed desktop base",
-        "5 × NEMA17 / RP2040 drivers · USB-PD CM4 compute carrier",
-        "Concept only: torque, gripper release and power distribution need validation",
+        `${this.deliveredOrders.length}/${this.queueIndices.length} orders stacked · ${this.loaded} motors loaded`,
+        "Fixed base at adjacent table ends · stack limited to three closed mailers",
+        "Real CG58 19:1 CAD / NEMA17 / RP2040 / USB-PD carrier",
+        "TPU compression, lid closure, carton grip and stack strength require physical trials",
       ],
       scenarios: [
         {
           scenarioId: "bench_pack_out",
-          label: "Desktop motor packing",
-          detail: "Rack to pre-lined box · 1–3 motors · human finishing",
+          label: "Desktop packing and stacking",
+          detail:
+            "Empty box → matched TPU → motors → upper TPU → close → stack",
           state: this.fault
             ? "blocked"
             : this.complete

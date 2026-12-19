@@ -4,10 +4,9 @@ import type { Point } from "lib/robot-assistance/motor-loading"
 export const DESKTOP_ARM = {
   upper: 0.21,
   fore: 0.19,
-  shoulderHeight: 0.13,
-  toolDrop: 0.095,
+  shoulderHeight: 0.19,
+  toolDrop: 0.125,
   base: [0.2, 0.065, 0.16] as Point,
-  baseOnBench: [0, 0, -0.15] as Point,
   clearance: 0.025,
 } as const
 

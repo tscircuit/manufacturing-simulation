@@ -23,6 +23,7 @@ const SPEED_OPTIONS = [0.5, 1, 2, 4, 8, 16]
 export function ControlPanel(props: {
   robotLoading?: boolean
   desktopRobot?: boolean
+  onRobotInspectChange?: (value: boolean) => void
   robotOrderIndex?: number
   onRobotOrderChange?: (index: number) => void
   detailsRef: Ref<HTMLDetailsElement>
@@ -73,31 +74,52 @@ export function ControlPanel(props: {
           {props.desktopRobot ? (
             <>
               <p className="muted help">
-                MG400-inspired fixed desktop arm: pick 1–3 tested motors from a
-                staged rack and load a pre-lined open box. NEMA17 motors,
-                enclosed cycloidal joints, level wrist and lead-screw jaws. A
-                person stages stock, then fits the upper TPU, closes and labels
-                the box. Simulation motion is illustrative; payload and cycle
-                time are unvalidated.
+                Fixed NEMA17 robot at the adjacent packing/shipping table ends.
+                It picks an open box, the matching lower TPU, the order’s motors
+                and upper TPU, guides the lid shut, and stacks up to three
+                mailers on the shipping bench. Stock is staged before the run.
               </p>
               <p className="muted help">
+                Actual{" "}
+                <a
+                  href="https://github.com/tscircuit/cycloidal-gearbox"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  CG58 19:1 gearboxes
+                </a>
+                ,{" "}
                 <a
                   href="https://tscircuit.com/imrishabh18/rp2040-motor-controller#files"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  RP2040 motor controllers
+                  RP2040 motor-controller CAD
                 </a>{" "}
-                mount behind the motors inside covers.{" "}
+                and{" "}
                 <a
                   href="https://tscircuit.com/MustafaMulla29/usb-pd-cm4-carrier#files"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  USB-PD CM4 carrier
-                </a>{" "}
-                stays in the base. Five motor channels need a reviewed power
-                expansion beyond the carrier’s four PD outputs.
+                  USB-PD CM4 motherboard CAD
+                </a>
+                . The larger guided screw claw has a replaceable tool flange and
+                wrist camera; a fixed camera overlooks the cell.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  onChange={(e) =>
+                    props.onRobotInspectChange?.(e.target.checked)
+                  }
+                />{" "}
+                Inspect CAD (remove service covers)
+              </label>
+              <p className="muted help">
+                Kinematic concept: payload, TPU compression, cardboard closure
+                and stacking need physical trials. Five driver channels still
+                require power expansion beyond four PD outputs.
               </p>
             </>
           ) : props.robotLoading ? (
@@ -154,7 +176,7 @@ export function ControlPanel(props: {
               </select>
               <span className="muted">
                 {props.desktopRobot
-                  ? "Selecting an order restages this one desktop cycle."
+                  ? "Selecting an order stages up to three desktop packing orders."
                   : "Selecting an order stages up to three remaining orders."}
               </span>
             </label>

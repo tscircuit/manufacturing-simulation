@@ -30,6 +30,7 @@ export interface RobotMotionState {
   actionSeconds: number
   action?: { kind: string; seconds: number }
   jawOpening?: number
+  stripperStrokeM?: number
 }
 const WHITE = new MeshStandardMaterial({ color: 0xe9ede8, roughness: 0.55 })
 const DARK = new MeshStandardMaterial({ color: 0x263e46, roughness: 0.7 })
