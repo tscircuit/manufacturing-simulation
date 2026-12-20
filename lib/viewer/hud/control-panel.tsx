@@ -22,6 +22,8 @@ const SPEED_OPTIONS = [0.5, 1, 2, 4, 8, 16]
 
 export function ControlPanel(props: {
   robotLoading?: boolean
+  desktopRobot?: boolean
+  onRobotInspectChange?: (value: boolean) => void
   robotOrderIndex?: number
   onRobotOrderChange?: (index: number) => void
   detailsRef: Ref<HTMLDetailsElement>
@@ -57,17 +59,70 @@ export function ControlPanel(props: {
           <span>
             <span className="eyebrow">2325 · Unit 322</span>
             <br />
-            {props.robotLoading
-              ? "Integrated motor + mobile robot"
-              : props.productLine === "bagged"
-                ? "Bare unit, bagged"
-                : props.productLine === "integrated"
-                  ? "Integrated motor, Shopify orders"
-                  : "Line simulation"}
+            {props.desktopRobot
+              ? "Desktop NEMA17 packing cell"
+              : props.robotLoading
+                ? "Integrated motor + mobile robot"
+                : props.productLine === "bagged"
+                  ? "Bare unit, bagged"
+                  : props.productLine === "integrated"
+                    ? "Integrated motor, Shopify orders"
+                    : "Line simulation"}
           </span>
         </summary>
         <div className="body">
-          {props.robotLoading ? (
+          {props.desktopRobot ? (
+            <>
+              <p className="muted help">
+                Fixed NEMA17 robot at the adjacent packing/shipping table ends.
+                It picks an open box, the matching lower TPU, the order’s motors
+                and upper TPU, guides the lid shut, and stacks up to three
+                mailers on the shipping bench. Stock is staged before the run.
+              </p>
+              <p className="muted help">
+                Three inline{" "}
+                <a
+                  href="https://www.omc-stepperonline.com/mgl-series-planetary-gearbox-gear-ratio-50-1-backlash-45arc-min-for-5mm-shaft-standard-nema-17-stepper-motor-mgl17-g50"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  MGL17-G50 50:1 gearboxes
+                </a>{" "}
+                use drawing-based mounts alongside the actual{" "}
+                <a
+                  href="https://tscircuit.com/imrishabh18/rp2040-motor-controller#files"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  RP2040 motor-controller CAD
+                </a>{" "}
+                and{" "}
+                <a
+                  href="https://tscircuit.com/MustafaMulla29/usb-pd-cm4-carrier#files"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  USB-PD CM4 motherboard CAD
+                </a>
+                . The larger guided screw claw has a replaceable tool flange and
+                wrist camera; a fixed camera overlooks the cell.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  onChange={(e) =>
+                    props.onRobotInspectChange?.(e.target.checked)
+                  }
+                />{" "}
+                Inspect CAD (remove service covers)
+              </label>
+              <p className="muted help">
+                Kinematic concept: payload, TPU compression, cardboard closure
+                and stacking need physical trials. Five driver channels still
+                require power expansion beyond four PD outputs.
+              </p>
+            </>
+          ) : props.robotLoading ? (
             <p className="muted help">
               Pack up to three queued orders. Collect adjacent motors from one
               dock, then handle the box, both TPU halves and lid from one
@@ -102,7 +157,9 @@ export function ControlPanel(props: {
           )}
           {props.robotOrderIndex !== undefined && (
             <label className="grp stack">
-              <span className="eyebrow">First order in run</span>
+              <span className="eyebrow">
+                {props.desktopRobot ? "Order" : "First order in run"}
+              </span>
               <select
                 aria-label="Robot order"
                 value={props.robotOrderIndex}
@@ -118,7 +175,9 @@ export function ControlPanel(props: {
                 ))}
               </select>
               <span className="muted">
-                Selecting an order stages up to three remaining orders.
+                {props.desktopRobot
+                  ? "Selecting an order stages up to three desktop packing orders."
+                  : "Selecting an order stages up to three remaining orders."}
               </span>
             </label>
           )}

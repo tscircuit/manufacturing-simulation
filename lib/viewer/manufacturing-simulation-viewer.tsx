@@ -22,6 +22,7 @@ export function ManufacturingSimulationViewer(
   props: {
     /** "kit" (default): the boxed full kit. "bagged": the bare unit in an ESD bag. */
     robotAssistance?: boolean
+    desktopRobot?: boolean
     productLine?: ProductLine
   } = {},
 ) {
@@ -48,6 +49,7 @@ export function ManufacturingSimulationViewer(
       onHudChange: setHud,
       productLine,
       robotAssistance: props.robotAssistance,
+      desktopRobot: props.desktopRobot,
     })
     runtimeRef.current = runtime
     setIsCoarsePointer(window.matchMedia("(pointer: coarse)").matches)
@@ -60,7 +62,7 @@ export function ManufacturingSimulationViewer(
       runtime.dispose()
       runtimeRef.current = null
     }
-  }, [productLine, props.robotAssistance])
+  }, [productLine, props.robotAssistance, props.desktopRobot])
 
   // On phones and small windows, start with both panels folded so the floor is visible.
   useEffect(() => {
@@ -117,6 +119,10 @@ export function ManufacturingSimulationViewer(
         <>
           <ControlPanel
             robotLoading={hud.robotLoading}
+            desktopRobot={hud.desktopRobot}
+            onRobotInspectChange={(value) =>
+              runtimeRef.current?.setRobotCadInspection(value)
+            }
             robotOrderIndex={hud.robotOrderIndex}
             onRobotOrderChange={(index) =>
               runtimeRef.current?.setRobotOrder(index)

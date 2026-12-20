@@ -218,3 +218,14 @@ and HUD, one dock per work area and low clearance-based motor lifts.
 See [robot-order-build.md](docs/robot-order-build.md) for the 2020 frame schedule,
 direct-grip dimensions and physical validation limits. Printable fit coupons:
 [fit-parts.scad](cad/robot/fit-parts.scad).
+
+### Desktop robot concept
+
+Open **desktop-robot** in Cosmos (or `?line=desktop` in the ordinary app) for
+a fixed NEMA17 packing cell at the adjacent packing/shipping table ends.
+It picks an open box, the order's matching TPU halves and finished motors,
+guides the lid closed, and stacks up to three mailers on the shipping bench.
+The existing factory floor and UI are reused. **Inspect CAD** removes service
+covers to show the drawing-based MGL17-G50 50:1 mounts, NEMA17 motors, rear-mounted RP2040
+boards and USB-PD CM4 motherboard. See [desktop-robot.md](docs/desktop-robot.md)
+for source revisions, the modular claw, cameras, power constraints and test limits.

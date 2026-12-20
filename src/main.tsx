@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client"
 import ManufacturingSimulationPage from "../pages/manufacturing-simulation.page"
 import BareUnitBaggingPage from "../pages/manufacturing-simulation-bare-unit.page"
 import IntegratedMotorPage from "../pages/manufacturing-simulation-integrated-motor.page"
+import DesktopRobotPage from "../pages/desktop-robot.page"
 
 const root = document.getElementById("root")
 if (!root) throw new Error("Missing root element")
@@ -18,6 +19,7 @@ const line =
     ?.getAttribute("content")
 
 function Page() {
+  if (line === "desktop") return <DesktopRobotPage />
   if (line === "bagged") return <BareUnitBaggingPage />
   if (line === "integrated") return <IntegratedMotorPage />
   return <ManufacturingSimulationPage />

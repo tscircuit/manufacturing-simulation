@@ -1,3 +1,5 @@
+import { DesktopPackingSimulation } from "lib/desktop-robot/simulation"
+import { makeDesktopRobot } from "lib/desktop-robot/model"
 import { OrderFulfillmentSimulation } from "lib/robot-assistance/order-fulfillment"
 import { makeRobot } from "lib/robot-assistance/robot-model"
 import { countUnitsByStage, getNextLineWork } from "lib/job/bench-work"
@@ -130,8 +132,13 @@ function readThemeToken(params: {
  * The React component creates one on mount and disposes it on unmount.
  */
 export class ViewerRuntime {
-  readonly robot: OrderFulfillmentSimulation | null = null
-  private robotModel: ReturnType<typeof makeRobot> | null = null
+  readonly robot: OrderFulfillmentSimulation | DesktopPackingSimulation | null =
+    null
+  private robotModel: Pick<ReturnType<typeof makeRobot>, "update"> | null = null
+  private desktopModel: ReturnType<typeof makeDesktopRobot> | null = null
+  private robotAssetsPending = false
+  private robotAssetError: string | null = null
+  private disposed = false
   private previousRobotPhase = ""
   readonly simulation: ManufacturingSimulation
   private readonly renderer: WebGLRenderer
@@ -195,6 +202,7 @@ export class ViewerRuntime {
       onHudChange: (hud: HudSnapshot) => void
       /** The full kit line (default) or the bare-unit bag line. */
       robotAssistance?: boolean
+      desktopRobot?: boolean
       productLine?: ProductLine
     },
   ) {
@@ -238,20 +246,41 @@ export class ViewerRuntime {
     // Open in game mode with one motor, standing at the assembly bench: press E to build it.
     this.simulation.setJobUnitCount(1)
     this.simulation.startAt("assembly")
-    if (options.robotAssistance) {
-      this.robot = new OrderFulfillmentSimulation(this.simulation)
-      this.robotModel = makeRobot(this.simulation.ctx.scene)
+    if (options.robotAssistance || options.desktopRobot) {
+      this.robot = options.desktopRobot
+        ? new DesktopPackingSimulation(this.simulation)
+        : new OrderFulfillmentSimulation(this.simulation)
+      if (options.desktopRobot) {
+        this.robotAssetsPending = true
+        this.desktopModel = makeDesktopRobot(this.simulation.ctx.scene)
+        this.robotModel = this.desktopModel
+        this.desktopModel.ready
+          .then(() => {
+            if (this.disposed) return
+            this.robotAssetsPending = false
+            this.emitHud()
+          })
+          .catch((error: unknown) => {
+            if (this.disposed) return
+            this.robotAssetsPending = false
+            this.robotAssetError = `Robot CAD failed to load: ${String(error)}`
+            if (this.robot) this.robot.running = false
+            this.emitHud()
+          })
+      } else this.robotModel = makeRobot(this.simulation.ctx.scene)
       this.robotModel.update(this.robot)
       this.cameraRig.closeUpFocus = this.robot.focus
       this.cameraRig.target.copy(this.robot.focus())
-      this.cameraRig.distanceM = 2
-      this.cameraRig.modeDistancesM.follow = 2.5
-      this.cameraRig.modeDistancesM.close_up = 1.1
+      this.cameraRig.distanceM = options.desktopRobot ? 1.25 : 2
+      this.cameraRig.modeDistancesM.follow = options.desktopRobot ? 1.4 : 2.5
+      this.cameraRig.modeDistancesM.close_up = options.desktopRobot ? 1.2 : 1.1
       this.cameraRig.aimAt({
-        ccwYawRadians: this.robot.yaw + Math.PI + 0.65,
+        ccwYawRadians:
+          this.robot.yaw + (options.desktopRobot ? -0.65 : Math.PI + 0.65),
         pitchRadians: 0.7,
       })
-      this.setCameraMode("follow")
+      if (options.desktopRobot) this.isAutoCloseUp = false
+      this.setCameraMode(options.desktopRobot ? "close_up" : "follow")
     } else this.setMode("game")
     // `?inspect` exposes the runtime for debugging and automated checks.
     if (new URLSearchParams(window.location.search).has("inspect")) {
@@ -261,6 +290,7 @@ export class ViewerRuntime {
   }
 
   dispose(): void {
+    this.disposed = true
     cancelAnimationFrame(this.animationFrameId)
     const { canvas } = this.options
     this.darkModeQuery.removeEventListener("change", this.applyTheme)
@@ -288,6 +318,10 @@ export class ViewerRuntime {
       texture.dispose()
     this.robot?.dispose()
     this.renderer.dispose()
+  }
+
+  setRobotCadInspection(value: boolean): void {
+    this.desktopModel?.setInspect(value)
   }
 
   setRobotOrder(orderIndex: number): void {
@@ -446,7 +480,7 @@ export class ViewerRuntime {
     this.resizeToCanvas()
     this.decorateWorld()
     this.updateWalkInput()
-    if (!this.isPaused) {
+    if (!this.isPaused && !this.robotAssetsPending && !this.robotAssetError) {
       const substepCount = Math.max(1, Math.ceil(this.speed))
       for (let substep = 0; substep < substepCount; substep++) {
         if (this.robot)
@@ -475,7 +509,9 @@ export class ViewerRuntime {
     this.cameraRig.update({
       dtSeconds: realSeconds,
       operatorPosition: this.robot
-        ? new Vector3(...this.robot.position)
+        ? this.robot instanceof DesktopPackingSimulation
+          ? this.robot.focus()
+          : new Vector3(...this.robot.position)
         : operator.position,
       fallbackCloseUpTarget: getPinchWorldPosition(operator.rightHand),
     })
@@ -779,15 +815,19 @@ export class ViewerRuntime {
   private emitHud(): void {
     this.previousHudMs = performance.now()
     if (this.robot) {
-      this.options.onHudChange(
-        this.robot.hud({
-          speed: this.speed,
-          isPaused: this.isPaused,
-          cameraMode: this.cameraRig.mode,
-          isAutoCloseUp: this.isAutoCloseUp,
-          isSoundOn: this.soundPlayer.isOn,
-        }),
-      )
+      const hud = this.robot.hud({
+        speed: this.speed,
+        isPaused: this.isPaused,
+        cameraMode: this.cameraRig.mode,
+        isAutoCloseUp: this.isAutoCloseUp,
+        isSoundOn: this.soundPlayer.isOn,
+      })
+      if (this.robotAssetsPending || this.robotAssetError) {
+        hud.statusText =
+          this.robotAssetError ?? "Loading real gearbox, NEMA17 and PCB CAD…"
+        hud.isWorking = false
+      }
+      this.options.onHudChange(hud)
       return
     }
     const { ctx } = this.simulation

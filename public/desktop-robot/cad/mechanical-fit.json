@@ -1,0 +1,60 @@
+{
+  "nominalOnly": true,
+  "motorFrontZmm": 0,
+  "motorShaftZmm": [
+    0,
+    24
+  ],
+  "motorShaftDiameterMm": 5,
+  "gearboxShaftLengthRangeMm": [
+    21.5,
+    25
+  ],
+  "gearboxCaseZmm": [
+    0,
+    66
+  ],
+  "gearboxFrontRegisterDiameterMm": 25,
+  "gearboxFixedMount": "4 \u00d7 M4 tapped 8 deep / \u00d835 PCD",
+  "gearboxOutputShaftZmm": [
+    66,
+    87.5
+  ],
+  "gearboxOutputShaftDiameterMm": 8,
+  "keyMm": [
+    3,
+    3,
+    14
+  ],
+  "keyedHubFlangeZmm": [
+    86.5,
+    90.5
+  ],
+  "outputRetainingScrew": "M3 \u00d7 10 / 6 mm shaft engagement",
+  "gearboxMountScrews": "M4 \u00d7 12 / 6 mm gearbox engagement",
+  "oppositeBearing": "6801 / 12\u00d721\u00d75",
+  "jointAxisPlaneZmm": 116.5,
+  "child2020StockLengthMm": 150,
+  "jointCentresMm": 220,
+  "reachMm": 440,
+  "rearBoardDatumZmm": -45,
+  "motorRearZmm": -40,
+  "pcbToRearNominalGapMm": 4.2,
+  "motherboardDatumMm": [
+    -85,
+    17,
+    0
+  ],
+  "motherboardFloorClearanceMm": 2.2,
+  "basePlateMm": [
+    240,
+    180,
+    10
+  ],
+  "jawShaftEndSeparationMm": 4,
+  "jawBearings": "626 / 6\u00d719\u00d76",
+  "nominalFitReport": "mgl17-fit-checks.json",
+  "gravityJointTorqueQualification": false,
+  "exactOwnedMotorVerified": false,
+  "cadSource": "source-lock.json"
+}
