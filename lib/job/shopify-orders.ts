@@ -43,6 +43,9 @@ export interface UnitInOrder {
 }
 
 export function getUnitInOrder(unitIndex: number): UnitInOrder {
+  if (!Number.isInteger(unitIndex) || unitIndex < 0) {
+    throw new Error(`Unit ${unitIndex + 1} isn't in any order`)
+  }
   let firstUnitIndex = 0
   for (const [orderIndex, order] of SHIFT_ORDERS.entries()) {
     if (unitIndex < firstUnitIndex + order.motorCount) {

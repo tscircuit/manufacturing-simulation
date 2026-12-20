@@ -5,7 +5,10 @@
  */
 export type SimTask = Generator<void, void, number>
 
-export const smoothstep = (t: number) => t * t * (3 - 2 * t)
+export const smoothstep = (t: number) => {
+  const clamped = Math.max(0, Math.min(1, t))
+  return clamped * clamped * (3 - 2 * clamped)
+}
 
 export function* waitSeconds(seconds: number): SimTask {
   let remainingSeconds = seconds
@@ -18,6 +21,10 @@ export function* tween(params: {
   onProgress: (easedProgress: number) => void
 }): SimTask {
   const { durationSeconds, onProgress } = params
+  if (!(durationSeconds > 0)) {
+    onProgress(1)
+    return
+  }
   let elapsedSeconds = 0
   onProgress(0)
   while (elapsedSeconds < durationSeconds) {
