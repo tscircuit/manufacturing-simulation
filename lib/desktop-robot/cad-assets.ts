@@ -14,18 +14,22 @@ export interface GearPart {
   category: string
   color: string
   motion: string
-  phase: number
+  phase?: number
+  role: string
   vertices: number[]
   indices: number[]
 }
 export interface GearCad {
   ratio: number
+  kind: "planetary"
   parts: GearPart[]
   interface: {
     motor_shaft_diameter: number
-    rear_z: number
-    output_face_z: number
-    motor_shaft_diameter_mm?: number
+    motor_shaft_length_range_mm: number[]
+    case_length_mm: number
+    output_shaft_diameter_mm: number
+    front_mount_pcd_mm: number
+    joint_axis_plane_z_mm: number
   }
 }
 export interface DesktopCadAssets {
@@ -38,7 +42,7 @@ export const CAD_FILES = {
   motor: "nema17-motor.glb",
   controller: "nema17-controller.glb",
   motherboard: "usb-pd-cm4-carrier.glb",
-  gearbox: "cg58.json",
+  gearbox: "mgl17-joint.json",
 } as const
 const loader = new GLTFLoader()
 let pending: Promise<DesktopCadAssets> | undefined
@@ -52,10 +56,10 @@ export function loadDesktopCadAssets(): Promise<DesktopCadAssets> {
       loader.loadAsync(base + CAD_FILES.motherboard),
       fetch(base + CAD_FILES.gearbox),
     ])
-    if (!r.ok) throw new Error(`CG58 CAD HTTP ${r.status}`)
+    if (!r.ok) throw new Error(`MGL17 CAD HTTP ${r.status}`)
     const gearbox: GearCad = await r.json()
-    if (gearbox.ratio !== 19 || gearbox.parts.length !== 44)
-      throw new Error("Unexpected CG58 CAD revision")
+    if (gearbox.ratio !== 50 || gearbox.kind !== "planetary")
+      throw new Error("Unexpected MGL17-G50 CAD revision")
     return {
       motor: motor.scene,
       controller: controller.scene,
@@ -141,11 +145,12 @@ export function cloneCad(source: Group, name: string): Group {
   })
   return result
 }
-/** Canonical drive axis +Z: motor front z=0, rear PCB z=-45, gearbox output z=40 mm. */
+/** Canonical +Z: motor front 0; MGL17 case front 66; keyed shaft tip 87.5 mm. */
 export function createCadDrive(
   assets: DesktopCadAssets,
   name: string,
   withGearbox: boolean,
+  mode: "base" | "joint" | "joint-parent" | "jaw" = "joint",
 ) {
   const root = new Group()
   root.name = name
@@ -156,31 +161,36 @@ export function createCadDrive(
   pcb.position.z = -0.045
   root.add(pcb)
   const gearbox = new Group()
-  gearbox.name = `${name} · CG58 19:1 (44 source solids)`
-  gearbox.position.z = 0.024
+  gearbox.name = `${name} · MGL17-G50 drawing-based assembly`
   root.add(gearbox)
   const parts: { mesh: Mesh; data: GearPart }[] = []
-  if (withGearbox)
+  if (withGearbox || mode === "jaw")
     for (const data of assets.gearbox.parts) {
-      const geometry = new BufferGeometry()
-      geometry.setAttribute(
+      const include =
+        mode === "jaw"
+          ? data.role === "tool"
+          : ["gearbox", "coupler", "mount"].includes(data.role) ||
+            (mode === "base"
+              ? data.role === "base"
+              : data.role === "joint" ||
+                (mode === "joint-parent" && data.role === "parent-link"))
+      if (!include) continue
+      const g = new BufferGeometry()
+      g.setAttribute(
         "position",
         new Float32BufferAttribute(
           data.vertices.map((v) => v * 0.001),
           3,
         ),
       )
-      geometry.setIndex(data.indices)
-      geometry.computeVertexNormals()
+      g.setIndex(data.indices)
+      g.computeVertexNormals()
       const mesh = new Mesh(
-        geometry,
+        g,
         new MeshStandardMaterial({
           color: data.color,
-          metalness:
-            data.category === "Bearings" || data.category === "Pins"
-              ? 0.6
-              : 0.15,
-          roughness: 0.5,
+          metalness: 0.65,
+          roughness: 0.45,
         }),
       )
       mesh.name = data.name
@@ -194,42 +204,23 @@ export function createCadDrive(
     pcb,
     gearbox,
     parts,
+    mode: withGearbox ? mode : "direct",
+    motorInputAngle: 0,
     setInspect(value: boolean) {
-      motor.visible = pcb.visible = value
-      for (const { mesh, data } of parts)
-        mesh.visible = value
-          ? data.category !== "Housing"
-          : data.category === "Housing" ||
-            data.name === "Output carrier and flange"
+      motor.visible = true
+      pcb.visible = value
     },
     update(outputAngle: number) {
-      if (!withGearbox) return
-      const input = -19 * outputAngle
-      for (const { mesh, data } of parts) {
-        mesh.rotation.z = 0
-        mesh.position.set(0, 0, 0)
-        if (data.motion === "input") mesh.rotation.z = input
-        else if (data.motion === "output") mesh.rotation.z = outputAngle
-        else if (data.motion === "orbit" || data.motion === "disc") {
-          const p = data.phase,
-            angle = p + input
-          // Source solids already include their opposed initial eccentric offset / disc phase.
-          if (data.motion === "orbit") {
-            mesh.position.set(
-              0.0007 * (Math.cos(angle) - Math.cos(p)),
-              0.0007 * (Math.sin(angle) - Math.sin(p)),
-              0,
-            )
-          } else {
-            mesh.rotation.z = outputAngle
-            mesh.position.set(
-              0.0007 * (Math.cos(angle) - Math.cos(p + outputAngle)),
-              0.0007 * (Math.sin(angle) - Math.sin(p + outputAngle)),
-              0,
-            )
-          }
-        }
-      }
+      this.motorInputAngle = (withGearbox ? 50 : 1) * outputAngle
+      motor.userData.inputShaftAngle = this.motorInputAngle
+      // A purchased sealed planetary unit: only the shaft/key/hub rotate; no invented inner gears.
+      for (const { mesh, data } of parts)
+        mesh.rotation.z =
+          data.motion === "output"
+            ? outputAngle
+            : data.motion === "input"
+              ? this.motorInputAngle
+              : 0
     },
   }
 }

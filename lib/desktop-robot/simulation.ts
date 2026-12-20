@@ -22,10 +22,10 @@ const TABLE = WORK_TABLE.topHeightM,
 const point = (v: Vector3) => v.toArray() as Point,
   vec = (p: Point) => new Vector3(...p)
 export const DESKTOP_CELL = {
-  baseX: -0.78,
-  baseZ: 0,
+  baseX: -0.74,
+  baseZ: -0.01,
   fillX: -0.8,
-  fillZ: 0.21,
+  fillZ: 0.305,
   stackAlong: 0.8,
   stackZ: 0.02,
   maxBoxes: 3,
@@ -158,35 +158,55 @@ export class DesktopPackingSimulation {
       0,
       Math.min(1, -(a[0] * dx + a[2] * dz) / (dx * dx + dz * dz || 1)),
     )
-    if (Math.hypot(a[0] + dx * t, a[2] + dz * t) < 0.105) {
-      const clearanceY = Math.max(a[1], b[1], 0.29)
+    if (Math.hypot(a[0] + dx * t, a[2] + dz * t) < 0.2) {
+      const y = Math.max(a[1], b[1]),
+        r = 0.23,
+        aa = Math.atan2(a[0], a[2]),
+        bb = Math.atan2(b[0], b[2])
+      if (Math.abs(a[1] - y) > 0.001)
+        this.append(
+          "Level for clearance",
+          this.toWorld([a[0], y, a[2]]),
+          0.8,
+          opening,
+          yaw,
+        )
+      const start = this.toWorld([r * Math.sin(aa), y, r * Math.cos(aa)]),
+        end = this.toWorld([r * Math.sin(bb), y, r * Math.cos(bb)])
       this.append(
-        "Lift clear of fixed base",
-        this.toWorld([a[0], clearanceY, a[2]]),
-        0.8,
+        "Align with base clearance arc",
+        start,
+        1,
         opening,
         yaw,
+        "arm",
+        extra,
       )
       this.append(
-        "Route around fixed base",
-        this.toWorld([0.19, clearanceY, -0.02]),
-        1.2,
+        "Sweep around the fixed base",
+        end,
+        1.5,
         opening,
         yaw,
+        "arm",
+        {
+          ...extra,
+          contact: (s) =>
+            this.toWorld([
+              r * Math.sin(aa + (bb - aa) * s),
+              y,
+              r * Math.cos(aa + (bb - aa) * s),
+            ]),
+        },
       )
       this.append(
-        "Curve around the shoulder",
-        this.toWorld([0.12, clearanceY, b[2] >= 0 ? 0.13 : -0.13]),
-        0.8,
+        "Align with destination",
+        this.toWorld([b[0], y, b[2]]),
+        1,
         opening,
         yaw,
-      )
-      this.append(
-        "Clear base before lowering",
-        this.toWorld([b[0], clearanceY, b[2]]),
-        1.2,
-        opening,
-        yaw,
+        "arm",
+        extra,
       )
     }
     this.append(label, target, 1.4, opening, yaw, "arm", extra)
@@ -335,6 +355,36 @@ export class DesktopPackingSimulation {
       this.append(`Withdraw from ${item.id}`, point(dh), 0.8, open, toolYaw)
     }
   }
+  private retimeForHardware() {
+    let start = [...this.tool] as Point,
+      opening = this.jawOpening
+    for (const action of this.actions) {
+      let last = solveDesktopArm(this.toLocal(start)),
+        maxDerivative = 0
+      for (let i = 1; i <= 100; i++) {
+        const t = i / 100,
+          s = t * t * (3 - 2 * t)
+        const p = action.contact
+          ? action.contact(s)
+          : (start.map((v, k) => v + (action.target[k] - v) * s) as Point)
+        const q = solveDesktopArm(this.toLocal(p))
+        for (const key of ["yaw", "shoulder", "elbow"] as const) {
+          const delta = Math.abs(q[key] - last[key])
+          if (delta > Math.PI)
+            throw new Error(`${action.label}: path crosses the yaw cable stop`)
+          maxDerivative = Math.max(maxDerivative, delta * 100)
+        }
+        last = q
+      }
+      action.seconds = Math.max(
+        action.seconds,
+        maxDerivative / (Math.PI / 6),
+        (1.5 * Math.abs(action.opening - opening)) / 0.02,
+      )
+      start = [...action.target]
+      opening = action.opening
+    }
+  }
   reset(orderIndex = this.selectedOrder) {
     if (!Number.isInteger(orderIndex) || !SHIFT_ORDERS[orderIndex])
       throw new Error("Unknown order")
@@ -398,7 +448,7 @@ export class DesktopPackingSimulation {
       pack,
       "Motor rack for six staged finished products",
       [0.12, 0.008, 0.3],
-      [-0.63, TABLE + 0.004, 0.09],
+      [-0.51, TABLE + 0.004, 0.09],
     )
     fixture(
       pack,
@@ -455,7 +505,7 @@ export class DesktopPackingSimulation {
         pack.add(unit.motor.group)
         unit.motor.group.visible = true
         unit.motor.group.quaternion.copy(pair.motorSpots[i].quaternion)
-        const x = sourceIndex % 2 === 0 ? -0.65 : -0.59,
+        const x = sourceIndex % 2 === 0 ? -0.54 : -0.48,
           z = -0.11 + Math.floor(sourceIndex / 2) * 0.1
         sourceIndex++
         unit.motor.group.position.set(x, TABLE + 0.03, z)
@@ -635,6 +685,7 @@ export class DesktopPackingSimulation {
       0.118,
       this.yaw,
     )
+    this.retimeForHardware()
     this.startTool = [...this.tool]
     this.startOpening = this.jawOpening
     this.startYaw = this.toolYaw
@@ -754,7 +805,7 @@ export class DesktopPackingSimulation {
       printerLines: [
         `${this.deliveredOrders.length}/${this.queueIndices.length} orders stacked · ${this.loaded} motors loaded`,
         "Fixed base at adjacent table ends · stack limited to three closed mailers",
-        "Real CG58 19:1 CAD / NEMA17 / RP2040 / USB-PD carrier",
+        "MGL17-G50 50:1 / NEMA17 / real RP2040 and USB-PD board CAD",
         "TPU compression, lid closure, carton grip and stack strength require physical trials",
       ],
       scenarios: [

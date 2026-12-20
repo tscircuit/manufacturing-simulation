@@ -1,0 +1,2262 @@
+[
+  {
+    "name": "MGL17 rear NEMA17 adapter",
+    "category": "Vendor",
+    "motion": "fixed",
+    "material": "vendor assembly",
+    "description": "42 mm square, 4.7 mm adapter, 31 mm / \u00d83.5 motor pattern and \u00d822 register. Coupling access and undimensioned profiles are provisional.",
+    "volumeMm3": 7028.093583073408,
+    "boundsMm": [
+      [
+        -21.00000010000001,
+        -21.00000010000001,
+        -0.0034237602610106602
+      ],
+      [
+        21.00000010000001,
+        21.00000010000001,
+        4.70077714499796
+      ]
+    ]
+  },
+  {
+    "name": "MGL17 sealed planetary case",
+    "category": "Vendor",
+    "motion": "fixed",
+    "material": "vendor assembly",
+    "description": "66 mm motor-to-output face; conservative \u00d854 exterior clearance envelope. Four M4 tapped 8 mm on \u00d835 PCD represented by pilot bores. No invented internal gears.",
+    "volumeMm3": 123274.14793941822,
+    "boundsMm": [
+      [
+        -27.008392185977968,
+        -27.000000100000012,
+        4.692229450020403
+      ],
+      [
+        27.008392185977968,
+        27.00000010000001,
+        66.00839218597797
+      ]
+    ]
+  },
+  {
+    "name": "MGL17 \u00d825 front register",
+    "category": "Vendor",
+    "motion": "fixed",
+    "material": "vendor assembly",
+    "description": "",
+    "volumeMm3": 824.6680715673208,
+    "boundsMm": [
+      [
+        -12.503885324989799,
+        -12.500000100000005,
+        65.9961146750102
+      ],
+      [
+        12.503885324989799,
+        12.500000100000001,
+        68.0038853249898
+      ]
+    ]
+  },
+  {
+    "name": "MGL17 keyed \u00d88 output shaft",
+    "category": "Shaft",
+    "motion": "output",
+    "material": "vendor steel",
+    "description": "21.5 mm projection; \u00d88 shaft after \u00d810 root, 3 mm keyseat, M3 end thread 10 mm deep (pilot shown).",
+    "volumeMm3": 1059.005694609099,
+    "boundsMm": [
+      [
+        -5.00155418999592,
+        -5.000000100000002,
+        65.99844581000409
+      ],
+      [
+        5.00155418999592,
+        5.000000100000001,
+        87.50124337199674
+      ]
+    ]
+  },
+  {
+    "name": "3 \u00d7 3 \u00d7 14 output key",
+    "category": "Key",
+    "motion": "output",
+    "material": "steel",
+    "description": "Key envelope; vendor key end radii must be confirmed.",
+    "volumeMm3": 125.99999999999999,
+    "boundsMm": [
+      [
+        -1.5000001000000005,
+        2.1999999,
+        71.4999999
+      ],
+      [
+        1.5000001000000005,
+        5.2000001000000005,
+        85.5000001
+      ]
+    ]
+  },
+  {
+    "name": "M4 \u00d7 12 gearbox mounting screw 1",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "M4 \u00d7 12, socket head; thread cosmetic omitted.",
+    "volumeMm3": 281.35047328152854,
+    "boundsMm": [
+      [
+        13.998912037002853,
+        -3.5000001000000047,
+        59.99937826400163
+      ],
+      [
+        21.001087962997147,
+        3.500000100000004,
+        76.00108796299715
+      ]
+    ]
+  },
+  {
+    "name": "M4 \u00d7 12 gearbox mounting screw 2",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "M4 \u00d7 12, socket head; thread cosmetic omitted.",
+    "volumeMm3": 281.3504732815286,
+    "boundsMm": [
+      [
+        -3.5010879629971448,
+        13.999999899999997,
+        59.99937826400163
+      ],
+      [
+        3.5010879629971465,
+        21.000000100000005,
+        76.00108796299715
+      ]
+    ]
+  },
+  {
+    "name": "M4 \u00d7 12 gearbox mounting screw 3",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "M4 \u00d7 12, socket head; thread cosmetic omitted.",
+    "volumeMm3": 281.3504732815286,
+    "boundsMm": [
+      [
+        -21.001087962997143,
+        -3.5000001000000003,
+        59.99937826400163
+      ],
+      [
+        -13.998912037002855,
+        3.500000100000004,
+        76.00108796299715
+      ]
+    ]
+  },
+  {
+    "name": "M4 \u00d7 12 gearbox mounting screw 4",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "M4 \u00d7 12, socket head; thread cosmetic omitted.",
+    "volumeMm3": 281.35047328152865,
+    "boundsMm": [
+      [
+        -3.50108796299715,
+        -21.000000100000005,
+        59.99937826400163
+      ],
+      [
+        3.501087962997144,
+        -13.999999899999995,
+        76.00108796299715
+      ]
+    ]
+  },
+  {
+    "name": "Fixed front gearbox mounting cheek",
+    "category": "Fixed bracket",
+    "motion": "fixed",
+    "material": "6061 aluminium",
+    "description": "6 mm 6061 plate, \u00d825.05 register clearance, four \u00d84.5 holes on \u00d835 PCD. Install its M4 bolts before the output hub.",
+    "volumeMm3": 30634.285455028275,
+    "boundsMm": [
+      [
+        -44.00051294969867,
+        -36.00000010000002,
+        65.99610690456022
+      ],
+      [
+        36.00000010000002,
+        36.00000010000002,
+        72.00389309543978
+      ]
+    ]
+  },
+  {
+    "name": "Machined \u00d88 keyed split-clamp hub",
+    "category": "Rotor",
+    "motion": "output",
+    "material": "6061 aluminium",
+    "description": "8.01 mm nominal reamed bore; 3.1 mm keyway; 0.8 mm slit. Seat at the \u00d810 shaft shoulder. \u00d840 \u00d7 4 flange / four M3 clearance holes on \u00d832 PCD. Clamp screw M3 \u00d7 12.",
+    "volumeMm3": 11173.804272342957,
+    "boundsMm": [
+      [
+        -20.00621645998368,
+        -20.00000010000001,
+        69.4903375862068
+      ],
+      [
+        20.00621645998368,
+        20.000000100000005,
+        90.50621645998368
+      ]
+    ]
+  },
+  {
+    "name": "Output hub axial washer",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 104.01813276035804,
+    "boundsMm": [
+      [
+        -6.001865007995104,
+        -6.000000100000003,
+        90.49813499200489
+      ],
+      [
+        6.001865007995104,
+        6.000000100000001,
+        91.50186500799511
+      ]
+    ]
+  },
+  {
+    "name": "M3 \u00d7 10 hub axial retaining screw",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M3 \u00d7 10, socket head; thread cosmetic omitted.",
+    "volumeMm3": 131.13503557831916,
+    "boundsMm": [
+      [
+        -2.7508548494977556,
+        -2.7500001000000007,
+        81.49953367300122
+      ],
+      [
+        2.7508548494977556,
+        2.7500001000000003,
+        94.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "Fixed opposite 6801 bearing cheek",
+    "category": "Fixed bracket",
+    "motion": "fixed",
+    "material": "6061 aluminium",
+    "description": "6 mm plate; 1 mm outer-race lip, \u00d821.01 \u00d7 5 bearing pocket; 16.5 mm shoulder clearance. Outer-race fits require shop tolerance selection.",
+    "volumeMm3": 32319.09371351369,
+    "boundsMm": [
+      [
+        -44.000512949698674,
+        -36.00000010000003,
+        147.49743565150672
+      ],
+      [
+        36.000000100000015,
+        36.00000010000003,
+        153.50326524308142
+      ]
+    ]
+  },
+  {
+    "name": "6801 bearing 12 \u00d7 21 \u00d7 5 envelope",
+    "category": "Bearing",
+    "motion": "fixed",
+    "material": "steel bearing",
+    "description": "Catalog envelope only; rolling elements and race splits omitted.",
+    "volumeMm3": 1166.3162726452108,
+    "boundsMm": [
+      [
+        -10.503263688991431,
+        -10.500000100000005,
+        148.49673631100856
+      ],
+      [
+        10.503263688991431,
+        10.500000100000001,
+        153.50326368899144
+      ]
+    ]
+  },
+  {
+    "name": "M3 \u00d7 8 bearing retainer screw 1",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "M3 \u00d7 8, socket head; thread cosmetic omitted.",
+    "volumeMm3": 116.99786863716507,
+    "boundsMm": [
+      [
+        13.249145150502242,
+        -2.750000100000003,
+        147.49953367300122
+      ],
+      [
+        18.75085484949776,
+        2.7500001000000025,
+        158.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "M3 \u00d7 8 bearing retainer screw 2",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "M3 \u00d7 8, socket head; thread cosmetic omitted.",
+    "volumeMm3": 116.99786863716507,
+    "boundsMm": [
+      [
+        -10.750854849497756,
+        11.106406360551015,
+        147.49953367300122
+      ],
+      [
+        -5.249145150502238,
+        16.606406560551022,
+        158.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "M3 \u00d7 8 bearing retainer screw 3",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "M3 \u00d7 8, socket head; thread cosmetic omitted.",
+    "volumeMm3": 116.99786863716507,
+    "boundsMm": [
+      [
+        -10.750854849497765,
+        -16.606406560551015,
+        147.49953367300122
+      ],
+      [
+        -5.249145150502249,
+        -11.106406360551011,
+        158.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "6801 outer-race retaining cover",
+    "category": "Fixed bracket",
+    "motion": "fixed",
+    "material": "6061 aluminium",
+    "description": "",
+    "volumeMm3": 2031.1496062886772,
+    "boundsMm": [
+      [
+        -20.00621645998368,
+        -20.00000010000001,
+        153.49378354001632
+      ],
+      [
+        20.00621645998368,
+        20.000000100000005,
+        155.50621645998368
+      ]
+    ]
+  },
+  {
+    "name": "Turned opposite trunnion shaft",
+    "category": "Rotor",
+    "motion": "output",
+    "material": "steel",
+    "description": "\u00d811.99 bearing journal, \u00d816 shoulder, \u00d830 fixing flange, M6 end thread; 4 M3 attachment holes on \u00d824 PCD.",
+    "volumeMm3": 3395.371215005124,
+    "boundsMm": [
+      [
+        -15.004662369987757,
+        -15.000000100000005,
+        142.49533763001224
+      ],
+      [
+        15.004662369987757,
+        15.000000100000001,
+        157.50186345390512
+      ]
+    ]
+  },
+  {
+    "name": "Trunnion inner-race spacer",
+    "category": "Rotor",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 344.2871389069053,
+    "boundsMm": [
+      [
+        -8.002486643993471,
+        -8.000000100000003,
+        153.49751335600652
+      ],
+      [
+        8.002486643993471,
+        8.000000100000001,
+        157.50248664399348
+      ]
+    ]
+  },
+  {
+    "name": "Trunnion M6 washer",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 168.8920210569873,
+    "boundsMm": [
+      [
+        -8.002486643993471,
+        -8.000000100000003,
+        157.49751335600652
+      ],
+      [
+        8.002486643993471,
+        8.000000100000001,
+        158.50248664399348
+      ]
+    ]
+  },
+  {
+    "name": "M6 threaded / \u00d88 shoulder levelling pivot",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "12 mm M6 threaded end, 10 mm \u00d88 shoulder; retains the trunnion and provides a separate passive-lever pivot. Custom shoulder stud.",
+    "volumeMm3": 1540.9094267451505,
+    "boundsMm": [
+      [
+        -6.502020416994696,
+        -6.500000100000003,
+        146.49906744600244
+      ],
+      [
+        6.502020416994696,
+        6.500000100000001,
+        174.5020204169947
+      ]
+    ]
+  },
+  {
+    "name": "Levelling pivot inner spacer",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 184.70208608617787,
+    "boundsMm": [
+      [
+        -6.001865007995104,
+        -6.000000100000003,
+        158.4981349920049
+      ],
+      [
+        6.001865007995104,
+        6.000000100000001,
+        161.5018650079951
+      ]
+    ]
+  },
+  {
+    "name": "Levelling pivot outer washer",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 61.56736202872597,
+    "boundsMm": [
+      [
+        -6.001865007995104,
+        -6.000000100000003,
+        167.4981349920049
+      ],
+      [
+        6.001865007995104,
+        6.000000100000001,
+        168.5018650079951
+      ]
+    ]
+  },
+  {
+    "name": "M4 \u00d7 16 yoke bridge screw 69/-18",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 331.61595573896517,
+    "boundsMm": [
+      [
+        -54.001087962997154,
+        -21.500000100000012,
+        65.49891203700284
+      ],
+      [
+        -33.999378264001614,
+        -14.499999899999988,
+        72.50108796299716
+      ]
+    ]
+  },
+  {
+    "name": "M4 \u00d7 16 yoke bridge screw 69/18",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 331.61595573896517,
+    "boundsMm": [
+      [
+        -54.001087962997154,
+        14.499999899999988,
+        65.49891203700284
+      ],
+      [
+        -33.999378264001614,
+        21.500000100000012,
+        72.50108796299716
+      ]
+    ]
+  },
+  {
+    "name": "M4 \u00d7 16 yoke bridge screw 150.5/-18",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 331.6159557389655,
+    "boundsMm": [
+      [
+        -54.001087962997175,
+        -21.50000010000003,
+        146.99891203700284
+      ],
+      [
+        -33.999378264001614,
+        -14.49999989999997,
+        154.00108796299716
+      ]
+    ]
+  },
+  {
+    "name": "M4 \u00d7 16 yoke bridge screw 150.5/18",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 331.6159557389655,
+    "boundsMm": [
+      [
+        -54.001087962997175,
+        14.49999989999997,
+        146.99891203700284
+      ],
+      [
+        -33.999378264001614,
+        21.50000010000003,
+        154.00108796299716
+      ]
+    ]
+  },
+  {
+    "name": "Fixed rear U-yoke bridge",
+    "category": "Fixed bracket",
+    "motion": "fixed",
+    "material": "6061 aluminium",
+    "description": "6 mm 6061 plate behind the rotating links, with four M4 clearance holes. The yoke stays fixed while both link cheeks rotate.",
+    "volumeMm3": 35864.066140423136,
+    "boundsMm": [
+      [
+        -74.00000010000002,
+        -25.000000100000058,
+        65.99999989999995
+      ],
+      [
+        -43.99914515050221,
+        25.000000100000058,
+        153.50000010000005
+      ]
+    ]
+  },
+  {
+    "name": "M3 \u00d7 12 hub-to-cheek screw 1",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M3 \u00d7 12, socket head; thread cosmetic omitted.",
+    "volumeMm3": 145.2722025194732,
+    "boundsMm": [
+      [
+        8.562853649487005,
+        8.563708398984758,
+        82.49953367300122
+      ],
+      [
+        14.064563348482517,
+        14.06370859898476,
+        97.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "Hub-to-cheek captive M3 nut 1",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 45.90779536023735,
+    "boundsMm": [
+      [
+        8.138308398984758,
+        8.563731331807649,
+        84.09953367300122
+      ],
+      [
+        14.489108598984764,
+        14.063685666161868,
+        86.50046632699878
+      ]
+    ]
+  },
+  {
+    "name": "M3 \u00d7 12 hub-to-cheek screw 2",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M3 \u00d7 12, socket head; thread cosmetic omitted.",
+    "volumeMm3": 145.2722025194732,
+    "boundsMm": [
+      [
+        -14.064563348482515,
+        8.56370839898476,
+        82.49953367300122
+      ],
+      [
+        -8.562853649487003,
+        14.063708598984762,
+        97.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "Hub-to-cheek captive M3 nut 2",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 45.90779536023735,
+    "boundsMm": [
+      [
+        -14.489108598984762,
+        8.56373133180765,
+        84.09953367300122
+      ],
+      [
+        -8.138308398984757,
+        14.06368566616187,
+        86.50046632699878
+      ]
+    ]
+  },
+  {
+    "name": "M3 \u00d7 12 hub-to-cheek screw 3",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M3 \u00d7 12, socket head; thread cosmetic omitted.",
+    "volumeMm3": 145.2722025194732,
+    "boundsMm": [
+      [
+        -14.06456334848252,
+        -14.063708598984762,
+        82.49953367300122
+      ],
+      [
+        -8.562853649487005,
+        -8.563708398984756,
+        97.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "Hub-to-cheek captive M3 nut 3",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 45.90779536023735,
+    "boundsMm": [
+      [
+        -14.489108598984766,
+        -14.06368566616187,
+        84.09953367300122
+      ],
+      [
+        -8.13830839898476,
+        -8.56373133180765,
+        86.50046632699878
+      ]
+    ]
+  },
+  {
+    "name": "M3 \u00d7 12 hub-to-cheek screw 4",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M3 \u00d7 12, socket head; thread cosmetic omitted.",
+    "volumeMm3": 145.2722025194732,
+    "boundsMm": [
+      [
+        8.562853649487002,
+        -14.063708598984764,
+        82.49953367300122
+      ],
+      [
+        14.064563348482514,
+        -8.563708398984762,
+        97.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "Hub-to-cheek captive M3 nut 4",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 45.90779536023736,
+    "boundsMm": [
+      [
+        8.138308398984755,
+        -14.063685666161874,
+        84.09953367300122
+      ],
+      [
+        14.48910859898476,
+        -8.563731331807654,
+        86.50046632699878
+      ]
+    ]
+  },
+  {
+    "name": "Rotating link cheek \u2014 gear side",
+    "category": "Rotor",
+    "motion": "output",
+    "material": "6061 aluminium",
+    "description": "4 mm 6061 plate. Two M4 \u00d7 12 end-block screws; cheek-to-hub and trunnion patterns are separate.",
+    "volumeMm3": 12504.9423211406,
+    "boundsMm": [
+      [
+        -28.0085904631809,
+        -28.005613769911506,
+        90.4914095368191
+      ],
+      [
+        55.00000010000033,
+        28.005613769911506,
+        94.5085904631809
+      ]
+    ]
+  },
+  {
+    "name": "M3 \u00d7 10 trunnion flange screw 1",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M3 \u00d7 10, socket head; thread cosmetic omitted.",
+    "volumeMm3": 131.1350355783192,
+    "boundsMm": [
+      [
+        5.734426524740814,
+        5.7352812742385675,
+        135.49953367300122
+      ],
+      [
+        11.236136223736327,
+        11.23528147423857,
+        148.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "Trunnion flange M3 nut 1",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 45.90779536023734,
+    "boundsMm": [
+      [
+        5.309881274238543,
+        5.735304207061433,
+        136.09953367300122
+      ],
+      [
+        11.660681474238599,
+        11.235258541415703,
+        138.50046632699878
+      ]
+    ]
+  },
+  {
+    "name": "M3 \u00d7 10 trunnion flange screw 2",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M3 \u00d7 10, socket head; thread cosmetic omitted.",
+    "volumeMm3": 131.13503557831916,
+    "boundsMm": [
+      [
+        -11.236136223736327,
+        5.735281274238568,
+        135.49953367300122
+      ],
+      [
+        -5.734426524740812,
+        11.235281474238574,
+        148.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "Trunnion flange M3 nut 2",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 45.907795360237344,
+    "boundsMm": [
+      [
+        -11.660681474238597,
+        5.735304207061435,
+        136.09953367300122
+      ],
+      [
+        -5.309881274238541,
+        11.235258541415705,
+        138.50046632699878
+      ]
+    ]
+  },
+  {
+    "name": "M3 \u00d7 10 trunnion flange screw 3",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M3 \u00d7 10, socket head; thread cosmetic omitted.",
+    "volumeMm3": 131.13503557831916,
+    "boundsMm": [
+      [
+        -11.236136223736327,
+        -11.23528147423857,
+        135.49953367300122
+      ],
+      [
+        -5.734426524740814,
+        -5.7352812742385675,
+        148.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "Trunnion flange M3 nut 3",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 45.907795360237344,
+    "boundsMm": [
+      [
+        -11.660681474238599,
+        -11.235258541415705,
+        136.09953367300122
+      ],
+      [
+        -5.309881274238543,
+        -5.735304207061435,
+        138.50046632699878
+      ]
+    ]
+  },
+  {
+    "name": "M3 \u00d7 10 trunnion flange screw 4",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M3 \u00d7 10, socket head; thread cosmetic omitted.",
+    "volumeMm3": 131.13503557831916,
+    "boundsMm": [
+      [
+        5.73442652474081,
+        -11.235281474238574,
+        135.49953367300122
+      ],
+      [
+        11.236136223736326,
+        -5.735281274238568,
+        148.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "Trunnion flange M3 nut 4",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 45.90779536023734,
+    "boundsMm": [
+      [
+        5.309881274238539,
+        -11.235258541415707,
+        136.09953367300122
+      ],
+      [
+        11.660681474238595,
+        -5.735304207061437,
+        138.50046632699878
+      ]
+    ]
+  },
+  {
+    "name": "Rotating link cheek \u2014 bearing side",
+    "category": "Rotor",
+    "motion": "output",
+    "material": "6061 aluminium",
+    "description": "4 mm 6061 plate. Two M4 \u00d7 12 end-block screws; cheek-to-hub and trunnion patterns are separate.",
+    "volumeMm3": 12859.313972465527,
+    "boundsMm": [
+      [
+        -28.0085904631809,
+        -28.005613769911506,
+        138.4914095368191
+      ],
+      [
+        55.00000010000033,
+        28.005613769911506,
+        142.5085904631809
+      ]
+    ]
+  },
+  {
+    "name": "2020 machined end clamp block",
+    "category": "Rotor",
+    "motion": "output",
+    "material": "6061 aluminium",
+    "description": "20.2 mm square extrusion pocket, four blind M4 side threads, two M5 screws into extrusion T-nuts. 150 mm 2020 starts 35 mm from each axis.",
+    "volumeMm3": 31343.64927448491,
+    "boundsMm": [
+      [
+        34.99999989999997,
+        -15.000000100000015,
+        94.49948705030134
+      ],
+      [
+        70.00000010000002,
+        15.000854849497768,
+        138.50051294969865
+      ]
+    ]
+  },
+  {
+    "name": "M3 \u00d7 12 keyed-hub clamp screw",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 145.27220251947327,
+    "boundsMm": [
+      [
+        6.24914515050223,
+        -9.50085484949777,
+        74.74999989999999
+      ],
+      [
+        11.75085484949777,
+        5.500466326998788,
+        80.25000010000001
+      ]
+    ]
+  },
+  {
+    "name": "M4 \u00d7 12 bearing-side end-block screw -10",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M4 \u00d7 12, socket head; thread cosmetic omitted.",
+    "volumeMm3": 281.35047328152854,
+    "boundsMm": [
+      [
+        41.498912037002846,
+        -13.500000100000008,
+        130.49937826400162
+      ],
+      [
+        48.501087962997154,
+        -6.499999899999993,
+        146.50108796299716
+      ]
+    ]
+  },
+  {
+    "name": "M4 \u00d7 12 gear-side end-block screw -10",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 281.35047328152854,
+    "boundsMm": [
+      [
+        41.498912037002846,
+        -13.500000100000008,
+        86.49891203700285
+      ],
+      [
+        48.501087962997154,
+        -6.499999899999992,
+        102.50062173599838
+      ]
+    ]
+  },
+  {
+    "name": "M4 \u00d7 12 bearing-side end-block screw 10",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M4 \u00d7 12, socket head; thread cosmetic omitted.",
+    "volumeMm3": 281.35047328152854,
+    "boundsMm": [
+      [
+        41.498912037002846,
+        6.499999899999992,
+        130.49937826400162
+      ],
+      [
+        48.501087962997154,
+        13.500000100000008,
+        146.50108796299716
+      ]
+    ]
+  },
+  {
+    "name": "M4 \u00d7 12 gear-side end-block screw 10",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 281.35047328152854,
+    "boundsMm": [
+      [
+        41.498912037002846,
+        6.499999899999993,
+        86.49891203700285
+      ],
+      [
+        48.501087962997154,
+        13.500000100000008,
+        102.50062173599838
+      ]
+    ]
+  },
+  {
+    "name": "150 mm 2020 aluminium link",
+    "category": "Rotor",
+    "motion": "output",
+    "material": "2020 aluminium",
+    "description": "20 mm square / reference 6 mm T-slot profile; 150 mm stock between 220 mm joint centres. Confirm owned extrusion slot and T-nut dimensions.",
+    "volumeMm3": 36681.836459650345,
+    "boundsMm": [
+      [
+        34.9993471822017,
+        -10.000000100000014,
+        106.49999989999999
+      ],
+      [
+        185.00065281779828,
+        10.000000100000014,
+        126.50000010000001
+      ]
+    ]
+  },
+  {
+    "name": "Child-link M5 T-nut 45",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M5 T-nut envelope for a 6 mm slot; actual owned profile must match.",
+    "volumeMm3": 138.0716832779432,
+    "boundsMm": [
+      [
+        39.999999899999985,
+        4.999347182201704,
+        112.49999989999998
+      ],
+      [
+        50.000000100000015,
+        8.000777144997974,
+        120.50000010000002
+      ]
+    ]
+  },
+  {
+    "name": "Child-link M5 T-nut 45 screw M5 \u00d7 10",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 424.6490532188824,
+    "boundsMm": [
+      [
+        40.748678923503455,
+        4.99922285500203,
+        112.24999989999999
+      ],
+      [
+        49.251321076496545,
+        20.001321076496545,
+        120.75000010000001
+      ]
+    ]
+  },
+  {
+    "name": "Child-link M5 T-nut 60",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M5 T-nut envelope for a 6 mm slot; actual owned profile must match.",
+    "volumeMm3": 138.0716832779432,
+    "boundsMm": [
+      [
+        54.999999899999985,
+        4.999347182201704,
+        112.49999989999998
+      ],
+      [
+        65.00000010000002,
+        8.000777144997974,
+        120.50000010000002
+      ]
+    ]
+  },
+  {
+    "name": "Child-link M5 T-nut 60 screw M5 \u00d7 10",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 424.6490532188824,
+    "boundsMm": [
+      [
+        55.748678923503455,
+        4.99922285500203,
+        112.24999989999999
+      ],
+      [
+        64.25132107649654,
+        20.001321076496545,
+        120.75000010000001
+      ]
+    ]
+  },
+  {
+    "name": "Parent-link M5 T-nut -68",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "M5 T-nut envelope for a 6 mm slot; actual owned profile must match.",
+    "volumeMm3": 138.07168327794324,
+    "boundsMm": [
+      [
+        -73.00000010000002,
+        4.9993471822016975,
+        112.49999989999998
+      ],
+      [
+        -62.99999989999998,
+        8.000777144997974,
+        120.50000010000002
+      ]
+    ]
+  },
+  {
+    "name": "Parent-link M5 T-nut -68 screw M5 \u00d7 10",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 424.649053218882,
+    "boundsMm": [
+      [
+        -72.25132107649655,
+        4.999222855002026,
+        112.24999989999998
+      ],
+      [
+        -63.748678923503455,
+        20.001321076496545,
+        120.75000010000002
+      ]
+    ]
+  },
+  {
+    "name": "Parent-link M5 T-nut -56",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "M5 T-nut envelope for a 6 mm slot; actual owned profile must match.",
+    "volumeMm3": 138.0716832779432,
+    "boundsMm": [
+      [
+        -61.000000100000015,
+        4.999347182201704,
+        112.49999989999998
+      ],
+      [
+        -50.999999899999985,
+        8.000777144997974,
+        120.50000010000002
+      ]
+    ]
+  },
+  {
+    "name": "Parent-link M5 T-nut -56 screw M5 \u00d7 10",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 424.6490532188824,
+    "boundsMm": [
+      [
+        -60.251321076496545,
+        4.99922285500203,
+        112.24999989999999
+      ],
+      [
+        -51.748678923503455,
+        20.001321076496545,
+        120.75000010000001
+      ]
+    ]
+  },
+  {
+    "name": "Base \u00d810 \u00d7 161 M4 support post -30/-30",
+    "category": "Fixed bracket",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "Threaded both ends, 8 mm deep. Bolted to the structural plate, not the printed cover.",
+    "volumeMm3": 12508.062654708549,
+    "boundsMm": [
+      [
+        -35.00155418999593,
+        -35.00000010000001,
+        -95.00155418999593
+      ],
+      [
+        -24.998445810004075,
+        -24.999999899999995,
+        66.00155418999593
+      ]
+    ]
+  },
+  {
+    "name": "Base front-plate M4 \u00d7 12 screw -30/-30",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "M4 \u00d7 12, socket head; thread cosmetic omitted.",
+    "volumeMm3": 281.3504732815286,
+    "boundsMm": [
+      [
+        -33.50108796299715,
+        -33.50000010000001,
+        59.99937826400163
+      ],
+      [
+        -26.49891203700285,
+        -26.49999989999999,
+        76.00108796299715
+      ]
+    ]
+  },
+  {
+    "name": "Base flush M4 \u00d7 12 screw -30/-30",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 281.3504732815285,
+    "boundsMm": [
+      [
+        -33.50108796299715,
+        -33.5000001,
+        -105.00108796299715
+      ],
+      [
+        -26.49891203700285,
+        -26.49999989999999,
+        -88.99937826400162
+      ]
+    ]
+  },
+  {
+    "name": "Base \u00d810 \u00d7 161 M4 support post -30/30",
+    "category": "Fixed bracket",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "Threaded both ends, 8 mm deep. Bolted to the structural plate, not the printed cover.",
+    "volumeMm3": 12508.062654708549,
+    "boundsMm": [
+      [
+        -35.00155418999593,
+        24.99999989999999,
+        -95.00155418999593
+      ],
+      [
+        -24.998445810004075,
+        35.00000010000001,
+        66.00155418999593
+      ]
+    ]
+  },
+  {
+    "name": "Base front-plate M4 \u00d7 12 screw -30/30",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "M4 \u00d7 12, socket head; thread cosmetic omitted.",
+    "volumeMm3": 281.35047328152854,
+    "boundsMm": [
+      [
+        -33.50108796299715,
+        26.49999989999999,
+        59.99937826400163
+      ],
+      [
+        -26.49891203700285,
+        33.5000001,
+        76.00108796299715
+      ]
+    ]
+  },
+  {
+    "name": "Base flush M4 \u00d7 12 screw -30/30",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 281.35047328152854,
+    "boundsMm": [
+      [
+        -33.50108796299715,
+        26.49999989999999,
+        -105.00108796299715
+      ],
+      [
+        -26.49891203700285,
+        33.50000010000001,
+        -88.99937826400162
+      ]
+    ]
+  },
+  {
+    "name": "Base \u00d810 \u00d7 161 M4 support post 30/-30",
+    "category": "Fixed bracket",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "Threaded both ends, 8 mm deep. Bolted to the structural plate, not the printed cover.",
+    "volumeMm3": 12508.062654708547,
+    "boundsMm": [
+      [
+        24.99844581000407,
+        -35.00000010000001,
+        -95.00155418999593
+      ],
+      [
+        35.00155418999593,
+        -24.99999989999999,
+        66.00155418999593
+      ]
+    ]
+  },
+  {
+    "name": "Base front-plate M4 \u00d7 12 screw 30/-30",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "M4 \u00d7 12, socket head; thread cosmetic omitted.",
+    "volumeMm3": 281.3504732815286,
+    "boundsMm": [
+      [
+        26.49891203700285,
+        -33.500000100000015,
+        59.99937826400163
+      ],
+      [
+        33.501087962997154,
+        -26.49999989999999,
+        76.00108796299715
+      ]
+    ]
+  },
+  {
+    "name": "Base flush M4 \u00d7 12 screw 30/-30",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 281.35047328152854,
+    "boundsMm": [
+      [
+        26.49891203700285,
+        -33.50000010000001,
+        -105.00108796299715
+      ],
+      [
+        33.501087962997154,
+        -26.49999989999999,
+        -88.99937826400162
+      ]
+    ]
+  },
+  {
+    "name": "Base \u00d810 \u00d7 161 M4 support post 30/30",
+    "category": "Fixed bracket",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "Threaded both ends, 8 mm deep. Bolted to the structural plate, not the printed cover.",
+    "volumeMm3": 12508.062654708547,
+    "boundsMm": [
+      [
+        24.99844581000407,
+        24.999999899999988,
+        -95.00155418999593
+      ],
+      [
+        35.00155418999593,
+        35.00000010000001,
+        66.00155418999593
+      ]
+    ]
+  },
+  {
+    "name": "Base front-plate M4 \u00d7 12 screw 30/30",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "M4 \u00d7 12, socket head; thread cosmetic omitted.",
+    "volumeMm3": 281.3504732815286,
+    "boundsMm": [
+      [
+        26.49891203700285,
+        26.49999989999999,
+        59.99937826400163
+      ],
+      [
+        33.501087962997154,
+        33.50000010000001,
+        76.00108796299715
+      ]
+    ]
+  },
+  {
+    "name": "Base flush M4 \u00d7 12 screw 30/30",
+    "category": "Fastener",
+    "motion": "fixed",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 281.35047328152854,
+    "boundsMm": [
+      [
+        26.49891203700285,
+        26.49999989999999,
+        -105.00108796299715
+      ],
+      [
+        33.501087962997154,
+        33.500000100000015,
+        -88.99937826400162
+      ]
+    ]
+  },
+  {
+    "name": "Base 240 \u00d7 180 \u00d7 10 structural plate",
+    "category": "Fixed bracket",
+    "motion": "fixed",
+    "material": "6061 aluminium",
+    "description": "",
+    "volumeMm3": 431002.54433248524,
+    "boundsMm": [
+      [
+        -165.00000010000005,
+        -90.00000010000005,
+        -105.00108796299715
+      ],
+      [
+        75.00000010000005,
+        90.00000010000005,
+        -94.99930055950183
+      ]
+    ]
+  },
+  {
+    "name": "Yaw hub-to-platform M3 \u00d7 16 screw 0",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M3 \u00d7 16, socket head; thread cosmetic omitted.",
+    "volumeMm3": 173.54653640178134,
+    "boundsMm": [
+      [
+        8.562853649487005,
+        8.563708398984758,
+        80.49953367300122
+      ],
+      [
+        14.064563348482517,
+        14.06370859898476,
+        99.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "Yaw hub-to-platform M3 nut 0",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 45.90779536023735,
+    "boundsMm": [
+      [
+        8.138308398984758,
+        8.563731331807649,
+        84.09953367300122
+      ],
+      [
+        14.489108598984764,
+        14.063685666161868,
+        86.50046632699878
+      ]
+    ]
+  },
+  {
+    "name": "Yaw hub-to-platform M3 \u00d7 16 screw 1",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M3 \u00d7 16, socket head; thread cosmetic omitted.",
+    "volumeMm3": 173.54653640178134,
+    "boundsMm": [
+      [
+        -14.064563348482515,
+        8.56370839898476,
+        80.49953367300122
+      ],
+      [
+        -8.562853649487003,
+        14.063708598984762,
+        99.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "Yaw hub-to-platform M3 nut 1",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 45.90779536023735,
+    "boundsMm": [
+      [
+        -14.489108598984762,
+        8.56373133180765,
+        84.09953367300122
+      ],
+      [
+        -8.138308398984757,
+        14.06368566616187,
+        86.50046632699878
+      ]
+    ]
+  },
+  {
+    "name": "Yaw hub-to-platform M3 \u00d7 16 screw 2",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M3 \u00d7 16, socket head; thread cosmetic omitted.",
+    "volumeMm3": 173.54653640178134,
+    "boundsMm": [
+      [
+        -14.06456334848252,
+        -14.063708598984762,
+        80.49953367300122
+      ],
+      [
+        -8.562853649487005,
+        -8.563708398984756,
+        99.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "Yaw hub-to-platform M3 nut 2",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 45.90779536023735,
+    "boundsMm": [
+      [
+        -14.489108598984766,
+        -14.06368566616187,
+        84.09953367300122
+      ],
+      [
+        -8.13830839898476,
+        -8.56373133180765,
+        86.50046632699878
+      ]
+    ]
+  },
+  {
+    "name": "Yaw hub-to-platform M3 \u00d7 16 screw 3",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M3 \u00d7 16, socket head; thread cosmetic omitted.",
+    "volumeMm3": 173.54653640178134,
+    "boundsMm": [
+      [
+        8.562853649487002,
+        -14.063708598984764,
+        80.49953367300122
+      ],
+      [
+        14.064563348482514,
+        -8.563708398984762,
+        99.50085484949776
+      ]
+    ]
+  },
+  {
+    "name": "Yaw hub-to-platform M3 nut 3",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 45.90779536023736,
+    "boundsMm": [
+      [
+        8.138308398984755,
+        -14.063685666161874,
+        84.09953367300122
+      ],
+      [
+        14.48910859898476,
+        -8.563731331807654,
+        86.50046632699878
+      ]
+    ]
+  },
+  {
+    "name": "Yaw rotor platform",
+    "category": "Rotor",
+    "motion": "output",
+    "material": "6061 aluminium",
+    "description": "",
+    "volumeMm3": 46450.28488359067,
+    "boundsMm": [
+      [
+        -50.00000010000054,
+        -35.01072965421131,
+        90.4892703457887
+      ],
+      [
+        58.00000010000024,
+        64.00000010000024,
+        96.5107296542113
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder pedestal M5 \u00d7 20 foot screw -25/42",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M5 \u00d7 20, socket head; thread cosmetic omitted.",
+    "volumeMm3": 620.9985940682443,
+    "boundsMm": [
+      [
+        -29.251321076496538,
+        37.74999989999999,
+        82.49922285500203
+      ],
+      [
+        -20.748678923503462,
+        46.25000010000001,
+        107.50132107649654
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder pedestal M5 nut -25/42",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 168.21591434249743,
+    "boundsMm": [
+      [
+        -29.618800100000016,
+        38.00000176500042,
+        85.79922285500203
+      ],
+      [
+        -20.381199899999984,
+        45.99999823499958,
+        90.50077714499797
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder pedestal M5 \u00d7 20 foot screw -25/54",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M5 \u00d7 20, socket head; thread cosmetic omitted.",
+    "volumeMm3": 620.9985940682443,
+    "boundsMm": [
+      [
+        -29.251321076496538,
+        49.74999989999999,
+        82.49922285500203
+      ],
+      [
+        -20.748678923503462,
+        58.25000010000001,
+        107.50132107649654
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder pedestal M5 nut -25/54",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 168.21591434249746,
+    "boundsMm": [
+      [
+        -29.618800100000016,
+        50.00000176500042,
+        85.79922285500203
+      ],
+      [
+        -20.381199899999984,
+        57.99999823499958,
+        90.50077714499797
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder pedestal M5 \u00d7 20 foot screw 35/42",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M5 \u00d7 20, socket head; thread cosmetic omitted.",
+    "volumeMm3": 620.9985940682444,
+    "boundsMm": [
+      [
+        30.748678923503462,
+        37.74999989999999,
+        82.49922285500203
+      ],
+      [
+        39.25132107649654,
+        46.25000010000001,
+        107.50132107649654
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder pedestal M5 nut 35/42",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 168.21591434249734,
+    "boundsMm": [
+      [
+        30.381199899999984,
+        38.00000176500042,
+        85.79922285500203
+      ],
+      [
+        39.618800100000016,
+        45.99999823499958,
+        90.50077714499797
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder pedestal M5 \u00d7 20 foot screw 35/54",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "M5 \u00d7 20, socket head; thread cosmetic omitted.",
+    "volumeMm3": 620.9985940682443,
+    "boundsMm": [
+      [
+        30.748678923503462,
+        49.74999989999999,
+        82.49922285500203
+      ],
+      [
+        39.25132107649654,
+        58.25000010000001,
+        107.50132107649654
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder pedestal M5 nut 35/54",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 168.21591434249734,
+    "boundsMm": [
+      [
+        30.381199899999984,
+        50.00000176500042,
+        85.79922285500203
+      ],
+      [
+        39.618800100000016,
+        57.99999823499958,
+        90.50077714499797
+      ]
+    ]
+  },
+  {
+    "name": "Machined shoulder pedestal with gearbox-yoke window",
+    "category": "Rotor",
+    "motion": "output",
+    "material": "6061 aluminium",
+    "description": "Rotates with base yaw. Window clears the shoulder yoke boss. Four M5 foot fixings and four M5 yoke fixings; metal load path.",
+    "volumeMm3": 60182.018922319156,
+    "boundsMm": [
+      [
+        -42.00000010000003,
+        35.99999989999998,
+        96.49914515050223
+      ],
+      [
+        54.00000010000003,
+        60.00000010000002,
+        176.00000010000002
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder-to-yoke M5 \u00d7 20 screw -24/135",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 620.9985940682448,
+    "boundsMm": [
+      [
+        -28.251321076496556,
+        37.99922285500201,
+        130.74999989999998
+      ],
+      [
+        -19.748678923503444,
+        63.00132107649655,
+        139.25000010000005
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder-to-yoke M5 nut -24/135",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 168.2159143424977,
+    "boundsMm": [
+      [
+        -28.61880010000003,
+        39.29922285500201,
+        131.0000017650004
+      ],
+      [
+        -19.38119989999997,
+        44.00077714499799,
+        138.9999982349996
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder-to-yoke M5 \u00d7 20 screw -24/155",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 620.9985940682448,
+    "boundsMm": [
+      [
+        -28.251321076496556,
+        37.99922285500201,
+        150.74999989999998
+      ],
+      [
+        -19.748678923503444,
+        63.00132107649655,
+        159.25000010000005
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder-to-yoke M5 nut -24/155",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 168.2159143424977,
+    "boundsMm": [
+      [
+        -28.61880010000003,
+        39.29922285500201,
+        151.0000017650004
+      ],
+      [
+        -19.38119989999997,
+        44.00077714499799,
+        158.9999982349996
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder-to-yoke M5 \u00d7 20 screw 24/135",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 620.9985940682448,
+    "boundsMm": [
+      [
+        19.748678923503444,
+        37.99922285500201,
+        130.74999989999998
+      ],
+      [
+        28.251321076496556,
+        63.00132107649655,
+        139.25000010000005
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder-to-yoke M5 nut 24/135",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 168.2159143424977,
+    "boundsMm": [
+      [
+        19.38119989999997,
+        39.29922285500201,
+        131.0000017650004
+      ],
+      [
+        28.61880010000003,
+        44.00077714499799,
+        138.9999982349996
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder-to-yoke M5 \u00d7 20 screw 24/155",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 620.9985940682448,
+    "boundsMm": [
+      [
+        19.748678923503444,
+        37.99922285500201,
+        150.74999989999998
+      ],
+      [
+        28.251321076496556,
+        63.00132107649655,
+        159.25000010000005
+      ]
+    ]
+  },
+  {
+    "name": "Shoulder-to-yoke M5 nut 24/155",
+    "category": "Fastener",
+    "motion": "output",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 168.2159143424977,
+    "boundsMm": [
+      [
+        19.38119989999997,
+        39.29922285500201,
+        151.0000017650004
+      ],
+      [
+        28.61880010000003,
+        44.00077714499799,
+        158.9999982349996
+      ]
+    ]
+  },
+  {
+    "name": "Jaw 5-to-6 mm shaft coupling envelope",
+    "category": "Rotor",
+    "motion": "input",
+    "material": "6061 aluminium",
+    "description": "\u00d819 \u00d7 25, 5.02/6.02 bores; shaft ends remain 4 mm apart. A matching metal coupling is required; not a vendor STEP.",
+    "volumeMm3": 6422.66534051819,
+    "boundsMm": [
+      [
+        -9.502952870992248,
+        -9.500000100000005,
+        11.997047129007752
+      ],
+      [
+        9.502952870992248,
+        9.502952870992248,
+        37.002952870992246
+      ]
+    ]
+  },
+  {
+    "name": "Opposed TR8\u00d72 screw with \u00d86 journals",
+    "category": "Shaft",
+    "motion": "input",
+    "material": "steel",
+    "description": "LH/RH TR8\u00d72 sections \u00b15\u202665 mm; thread-major envelope only. \u00d86 journals, \u00d810 thrust shoulder and retaining-ring groove. Source a matched opposed-screw/nut kit or machine to a separate thread drawing.",
+    "volumeMm3": 7431.078495105983,
+    "boundsMm": [
+      [
+        -5.00155418999592,
+        -5.000000100000002,
+        27.99906744600245
+      ],
+      [
+        5.00155418999592,
+        5.000000100000001,
+        188.00093255399756
+      ]
+    ]
+  },
+  {
+    "name": "Jaw left bearing/guide carrier",
+    "category": "Fixed bracket",
+    "motion": "fixed",
+    "material": "6061 aluminium",
+    "description": "626 6\u00d719\u00d76 pocket, 1 mm outer-race lip, 12.5 mm inner-race relief; \u00d86.2 guide sockets and four M3 rail-fixing holes.",
+    "volumeMm3": 14519.638261327134,
+    "boundsMm": [
+      [
+        -38.000000100000015,
+        -16.000000100000015,
+        37.9980572875051
+      ],
+      [
+        38.000000100000015,
+        16.000000100000015,
+        45.00295597917224
+      ]
+    ]
+  },
+  {
+    "name": "Jaw left bearing retainer",
+    "category": "Fixed bracket",
+    "motion": "fixed",
+    "material": "6061 aluminium",
+    "description": "",
+    "volumeMm3": 2212.583315091654,
+    "boundsMm": [
+      [
+        -38.000000100000015,
+        -16.000000100000015,
+        44.9980572875051
+      ],
+      [
+        38.000000100000015,
+        16.000000100000015,
+        46.0019427124949
+      ]
+    ]
+  },
+  {
+    "name": "Jaw left 626 bearing envelope",
+    "category": "Bearing",
+    "motion": "fixed",
+    "material": "steel bearing",
+    "description": "",
+    "volumeMm3": 1531.526418625024,
+    "boundsMm": [
+      [
+        -9.502952870992248,
+        -9.500000100000005,
+        38.997047129007754
+      ],
+      [
+        9.502952870992248,
+        9.500000100000003,
+        45.002952870992246
+      ]
+    ]
+  },
+  {
+    "name": "Jaw right bearing/guide carrier",
+    "category": "Fixed bracket",
+    "motion": "fixed",
+    "material": "6061 aluminium",
+    "description": "626 6\u00d719\u00d76 pocket, 1 mm outer-race lip, 12.5 mm inner-race relief; \u00d86.2 guide sockets and four M3 rail-fixing holes.",
+    "volumeMm3": 14519.638261327133,
+    "boundsMm": [
+      [
+        -38.000000100000015,
+        -16.000000100000015,
+        176.9980572875051
+      ],
+      [
+        38.000000100000015,
+        16.000000100000015,
+        184.00295597917224
+      ]
+    ]
+  },
+  {
+    "name": "Jaw right bearing retainer",
+    "category": "Fixed bracket",
+    "motion": "fixed",
+    "material": "6061 aluminium",
+    "description": "",
+    "volumeMm3": 2212.583315091654,
+    "boundsMm": [
+      [
+        -38.000000100000015,
+        -16.000000100000015,
+        183.9980572875051
+      ],
+      [
+        38.000000100000015,
+        16.000000100000015,
+        185.0019427124949
+      ]
+    ]
+  },
+  {
+    "name": "Jaw right 626 bearing envelope",
+    "category": "Bearing",
+    "motion": "fixed",
+    "material": "steel bearing",
+    "description": "",
+    "volumeMm3": 1531.526418625024,
+    "boundsMm": [
+      [
+        -9.502952870992248,
+        -9.500000100000005,
+        177.99704712900774
+      ],
+      [
+        9.502952870992248,
+        9.500000100000003,
+        184.00295287099226
+      ]
+    ]
+  },
+  {
+    "name": "Jaw thrust washer 177",
+    "category": "Rotor",
+    "motion": "input",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 49.31515067972577,
+    "boundsMm": [
+      [
+        -5.00155418999592,
+        -5.000000100000002,
+        176.99844581000409
+      ],
+      [
+        5.00155418999592,
+        5.000000100000001,
+        178.00155418999591
+      ]
+    ]
+  },
+  {
+    "name": "Jaw thrust washer 184",
+    "category": "Rotor",
+    "motion": "input",
+    "material": "steel",
+    "description": "",
+    "volumeMm3": 49.31515067972577,
+    "boundsMm": [
+      [
+        -5.00155418999592,
+        -5.000000100000002,
+        183.99844581000409
+      ],
+      [
+        5.00155418999592,
+        5.000000100000001,
+        185.00155418999591
+      ]
+    ]
+  },
+  {
+    "name": "Jaw \u00d86 journal retaining ring envelope",
+    "category": "Fastener",
+    "motion": "input",
+    "material": "spring steel",
+    "description": "Nominal ring/groove envelope; select a compatible commercial clip before machining the groove.",
+    "volumeMm3": 24.328554272031077,
+    "boundsMm": [
+      [
+        -4.501399013556009,
+        -4.500000100000002,
+        185.09860092520597
+      ],
+      [
+        4.501399013556008,
+        4.388881268490083,
+        185.80139907479403
+      ]
+    ]
+  }
+]

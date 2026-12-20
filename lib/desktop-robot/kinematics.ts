@@ -2,11 +2,11 @@ import type { Point } from "lib/robot-assistance/motor-loading"
 
 /** Concept dimensions, metres. Not MG400 specifications or a payload rating. */
 export const DESKTOP_ARM = {
-  upper: 0.21,
-  fore: 0.19,
-  shoulderHeight: 0.19,
+  upper: 0.22,
+  fore: 0.22,
+  shoulderHeight: 0.25,
   toolDrop: 0.125,
-  base: [0.2, 0.065, 0.16] as Point,
+  base: [0.24, 0.065, 0.18] as Point,
   clearance: 0.025,
 } as const
 
@@ -29,6 +29,12 @@ export function solveDesktopArm(tool: Point) {
   )
   const shoulder =
     Math.atan2(h, r) - Math.atan2(b * Math.sin(elbow), a + b * Math.cos(elbow))
+  if (
+    shoulder < (-10 * Math.PI) / 180 ||
+    shoulder > (120 * Math.PI) / 180 ||
+    elbow < (-130 * Math.PI) / 180
+  )
+    throw new Error("Target exceeds the supported joint stops")
   return { yaw: Math.atan2(x, z), shoulder, elbow, level: -shoulder - elbow }
 }
 

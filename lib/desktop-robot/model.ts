@@ -1,4 +1,15 @@
 import {
+  jawCarriage,
+  rearBoardCap,
+  baseCover,
+  linkCover,
+  lever,
+  tie,
+  wristFork,
+  wristRotorCarrier,
+  wristToolHub,
+} from "./mechanical-parts"
+import {
   Group,
   Mesh,
   MeshStandardMaterial,
@@ -136,7 +147,7 @@ function camera(p: Object3D, name: string, at: Point, target: Point) {
   g.userData = { aim: target, calibrated: false }
   return g
 }
-/** Same opposed screw + guided paddle-jaw concept as the mobile robot; 144 mm frame. */
+/** Same opposed screw + guided paddle-jaw concept as the mobile robot; guided frame. */
 function claw(parent: Object3D, covers: Object3D[]) {
   const mount = new Group()
   mount.name = "Replaceable tool cartridge · 4 M3 / 40 mm square + Ø20 register"
@@ -150,7 +161,7 @@ function claw(parent: Object3D, covers: Object3D[]) {
     flange,
     "Tool mounting plate with real through holes",
     0.034,
-    0.01,
+    0.01015,
     0.008,
     0,
     [-1, 1].flatMap((x) =>
@@ -165,28 +176,26 @@ function claw(parent: Object3D, covers: Object3D[]) {
         "Accessible captive M3 tool bolt",
         0.0028,
         0.014,
-        [x, -0.027, z],
+        [x, -0.0335, z],
         steel,
       )
   for (const z of [-0.026, 0.026])
     box(
       mount,
       "Tool adapter cheek",
-      [0.062, 0.026, 0.006],
-      [0, -0.041, z],
+      [0.062, 0.026, 0.008],
+      [0, -0.041, z > 0 ? 0.029 : -0.029],
       teal,
     )
-  for (const z of [-0.029, 0.029])
-    box(mount, "Claw frame side", [0.144, 0.032, 0.006], [0, -0.055, z])
-  for (const x of [-0.069, 0.069])
-    box(mount, "End bearing support", [0.006, 0.032, 0.064], [x, -0.055, 0])
+  for (const z of [-0.033, 0.033])
+    box(mount, "Claw frame side", [0.131, 0.032, 0.006], [0.0005, -0.055, z])
   for (const z of [-0.02, 0.02]) {
     const guide = cylinder(
       mount,
       "Steel jaw guide",
       0.003,
-      0.136,
-      [0, -0.055, z],
+      0.15,
+      [0.0005, -0.055, z],
       steel,
     )
     guide.rotation.z = Math.PI / 2
@@ -195,8 +204,6 @@ function claw(parent: Object3D, covers: Object3D[]) {
   screw.name = "Opposed LH / RH threaded rod"
   screw.position.y = -0.055
   mount.add(screw)
-  cylinder(screw, "Screw root", 0.003, 0.136, [0, 0, 0], steel).rotation.z =
-    Math.PI / 2
   for (const sign of [-1, 1]) {
     const points = []
     for (let i = 0; i <= 480; i++) {
@@ -205,13 +212,13 @@ function claw(parent: Object3D, covers: Object3D[]) {
       points.push(
         new Vector3(
           sign * (0.005 + t * 0.06),
-          0.0036 * Math.cos(angle),
-          0.0036 * Math.sin(angle),
+          0.00402 * Math.cos(angle),
+          0.00402 * Math.sin(angle),
         ),
       )
     }
     const helix = new Mesh(
-      new TubeGeometry(new CatmullRomCurve3(points), 480, 0.0004, 4, false),
+      new TubeGeometry(new CatmullRomCurve3(points), 480, 0.00015, 4, false),
       steel,
     )
     helix.name = sign < 0 ? "LH 2 mm lead" : "RH 2 mm lead"
@@ -221,15 +228,7 @@ function claw(parent: Object3D, covers: Object3D[]) {
     const g = new Group()
     g.name = "Guided replaceable paddle jaw"
     mount.add(g)
-    box(g, "Jaw carriage", [0.012, 0.014, 0.052], [0, -0.055, 0], teal)
-    cylinder(
-      g,
-      "Moving lead nut",
-      0.005,
-      0.01,
-      [0, -0.055, 0],
-      teal,
-    ).rotation.z = Math.PI / 2
+    g.add(jawCarriage())
     box(
       g,
       "Rigid replaceable finger stem",
@@ -253,13 +252,6 @@ function claw(parent: Object3D, covers: Object3D[]) {
     )
     return g
   })
-  const motorCover = box(
-    mount,
-    "Enclosed jaw motor and rear PCB cover",
-    [0.058, 0.055, 0.055],
-    [-0.105, -0.055, 0],
-  )
-  covers.push(motorCover)
   const tcp = new Group()
   tcp.name = "Jaw pad TCP"
   tcp.position.y = -DESKTOP_ARM.toolDrop
@@ -304,68 +296,43 @@ export function makeDesktopRobot(
   provided?: DesktopCadAssets,
 ) {
   const root = new Group()
-  root.name = "Desktop NEMA17 / CG58 robot"
+  root.name = "Desktop NEMA17 / MGL17-G50 robot"
   parent.add(root)
   const covers: Object3D[] = []
   let inspect = false
   let motherboard: Group | undefined
-  box(
-    root,
-    "Fixed desktop mounting plate",
-    [0.2, 0.01, 0.16],
-    [0, 0.005, 0],
-    dark,
-  )
-  covers.push(
-    box(
-      root,
-      "Enclosed USB-PD CM4 motherboard bay",
-      [0.2, 0.055, 0.16],
-      [0, 0.0375, 0],
-    ),
-  )
+  const hood = baseCover()
+  root.add(hood)
+  covers.push(hood)
   const yaw = new Group()
   yaw.position.y = DESKTOP_ARM.shoulderHeight
   root.add(yaw)
   const upper = new Group()
   yaw.add(upper)
-  box(
-    upper,
-    "Upper arm",
-    [0.047, 0.035, DESKTOP_ARM.upper],
-    [0, 0, DESKTOP_ARM.upper / 2],
-  )
+  const upperShroud = linkCover(0.066)
+  upperShroud.position.z = 0.075
+  upper.add(upperShroud)
+  covers.push(upperShroud)
   const elbow = new Group()
   elbow.position.z = DESKTOP_ARM.upper
   upper.add(elbow)
   const fore = new Group()
   elbow.add(fore)
-  box(
-    fore,
-    "Forearm",
-    [0.047, 0.035, DESKTOP_ARM.fore - 0.055],
-    [0, 0, (DESKTOP_ARM.fore - 0.055) / 2],
-  )
-  for (const x of [-0.034, 0.034])
-    box(
-      fore,
-      "Fork around coaxial wrist motor",
-      [0.012, 0.035, 0.065],
-      [x, 0, DESKTOP_ARM.fore - 0.0225],
-    )
+  const foreShroud = linkCover(0.08)
+  foreShroud.position.z = 0.075
+  fore.add(foreShroud)
+  covers.push(foreShroud)
+  const fixedWrist = wristFork()
+  fixedWrist.position.z = DESKTOP_ARM.fore
+  fore.add(fixedWrist)
   const wrist = new Group()
   wrist.position.z = DESKTOP_ARM.fore
   fore.add(wrist)
+  wrist.add(wristRotorCarrier())
   const spin = new Group()
   wrist.add(spin)
+  spin.add(wristToolHub())
   const tool = claw(spin, covers)
-  const wristCover = box(
-    wrist,
-    "Coaxial wrist motor and PCB service cover",
-    [0.064, 0.057, 0.064],
-    [0, 0.026, 0],
-  )
-  covers.push(wristCover)
   // Camera remains on the robot side of the interchangeable tool interface.
   beam(
     wrist,
@@ -385,139 +352,117 @@ export function makeDesktopRobot(
     root,
     "Overview camera mast foot",
     [0.036, 0.008, 0.055],
-    [0.08, 0.069, -0.09],
+    [-0.14, 0.069, -0.08],
     teal,
   )
   box(
     root,
     "Fixed overview camera mast",
-    [0.014, 0.3, 0.014],
-    [0.095, 0.215, -0.105],
+    [0.014, 0.48, 0.014],
+    [-0.14, 0.305, -0.08],
     dark,
   )
   camera(
     root,
     "Fixed overview camera aimed at workcell",
-    [0.095, 0.375, -0.105],
+    [-0.14, 0.55, -0.08],
     [0, 0.08, 0.18],
   )
-  const ties = [0, 1].map((i) =>
-    box(
-      yaw,
-      `Passive four-bar tie ${i + 1}`,
-      [0.008, 0.008, i ? DESKTOP_ARM.fore : DESKTOP_ARM.upper],
-      [0, 0, 0],
-      dark,
-    ),
+  const ties = [0, 1].map((i) => {
+    const rod = tie(
+      i ? DESKTOP_ARM.fore : DESKTOP_ARM.upper,
+      `Bushed aluminium levelling tie ${i + 1}`,
+    )
+    yaw.add(rod)
+    return rod
+  })
+  const couplers = [0, 1].map((i) => {
+    const m = lever(
+      `Passive vertical lever ${i + 1}`,
+      i === 1 ? 0.00401 : 0.00505,
+    )
+    yaw.add(m)
+    return m
+  })
+  const fixedLever = lever("Fixed shoulder levelling anchor", 0.00505, true)
+  yaw.add(fixedLever)
+  const anchorSpacer = cylinder(
+    yaw,
+    "Fixed levelling anchor standoff",
+    0.003,
+    0.008,
+    [-0.041, -0.02, 0],
+    steel,
   )
-  const couplers = [0, 1].map((i) =>
-    box(
-      yaw,
-      `Passive vertical coupler ${i + 1}`,
-      [0.012, 0.035, 0.014],
-      [-0.04, 0, 0],
-      teal,
-    ),
+  anchorSpacer.rotation.z = Math.PI / 2
+  const anchorBolt = cylinder(
+    yaw,
+    "M3 × 24 levelling anchor screw",
+    0.0015,
+    0.024,
+    [-0.039, -0.02, 0],
+    steel,
   )
+  anchorBolt.rotation.z = Math.PI / 2
   const drives: ReturnType<typeof createCadDrive>[] = []
-  function driveCover(frame: Group, name: string, geared: boolean) {
-    covers.push(
-      axialPlate(
-        frame,
-        `${name}: protective sleeve`,
-        0.038,
-        0.035,
-        geared ? 0.081 : 0.054,
-        -0.054,
-      ),
-    )
-    covers.push(
-      axialPlate(frame, `${name}: rear service cap`, 0.038, 0, 0.002, -0.056),
-    )
+  function driveCover(frame: Group, size = 0.064) {
+    const cap = rearBoardCap(size)
+    frame.add(cap)
+    covers.push(cap)
   }
   function attach(assets: DesktopCadAssets) {
     motherboard = cloneCad(
       assets.motherboard,
       "Actual USB-PD CM4 motherboard CAD",
     )
-    motherboard.position.set(0, 0.017, 0)
+    motherboard.position.set(-0.085, 0.017, 0)
     root.add(motherboard)
-    // Stationary yaw cartridge ends at y=.145; shoulder centre is 45 mm higher.
-    const j1 = createCadDrive(assets, "J1 yaw", true)
+    box(
+      root,
+      "Printed motherboard support tray",
+      [0.098, 0.0015, 0.108],
+      [-0.086, 0.01075, 0],
+      white,
+    )
+    for (const x of [-0.127, -0.043])
+      for (const z of [-0.046, 0.046])
+        cylinder(
+          root,
+          "Board edge support / clip pad",
+          0.002,
+          0.0047,
+          [x, 0.01385, z],
+          teal,
+        )
+    const j1 = createCadDrive(assets, "J1 yaw", true, "base")
     j1.root.rotation.x = -Math.PI / 2
     j1.root.position.y = 0.105
     root.add(j1.root)
-    driveCover(j1.root, "J1", true)
     drives.push(j1)
-    cylinder(
-      yaw,
-      "Rotating yaw-to-shoulder riser",
-      0.025,
-      0.045,
-      [0, -0.0225, 0],
-      teal,
-    )
-    for (const [frame, name] of [
-      [yaw, "J2 shoulder"],
-      [elbow, "J3 elbow"],
+    for (const [frame, name, mode] of [
+      [yaw, "J2 shoulder", "joint"],
+      [elbow, "J3 elbow", "joint-parent"],
     ] as const) {
-      const d = createCadDrive(assets, name, true)
+      const d = createCadDrive(assets, name, true, mode)
       d.root.rotation.y = -Math.PI / 2
-      d.root.position.x = 0.0715
+      d.root.position.x = 0.1165
       frame.add(d.root)
-      driveCover(d.root, name, true)
+      driveCover(d.root)
       drives.push(d)
-      // Fixed reaction path to the parent link, behind the moving arm plane.
-      box(
-        frame,
-        `${name}: fixed reaction bracket concept`,
-        [0.084, 0.016, 0.02],
-        [0.042, 0, -0.035],
-        teal,
-      )
-      const band = new Group()
-      band.position.x = 0.0555
-      band.rotation.y = Math.PI / 2
-      frame.add(band)
-      axialPlate(
-        band,
-        `${name}: reaction clamp concept`,
-        0.034,
-        0.0295,
-        0.008,
-        0,
-        [],
-        teal,
-      )
-      // Ø32 PCD output holes match the actual imported CG58 output flange.
-      const adapter = new Group()
-      adapter.position.x = 0.0315
-      adapter.rotation.y = -Math.PI / 2
-      frame.add(adapter)
-      axialPlate(
-        adapter,
-        `${name}: arm output adapter`,
-        0.026,
-        0.0058,
-        0.008,
-        0,
-        [0, 1, 2, 3].map((k) => ({
-          x: 0.016 * Math.cos(Math.PI / 4 + (k * Math.PI) / 2),
-          y: 0.016 * Math.sin(Math.PI / 4 + (k * Math.PI) / 2),
-          r: 0.002,
-        })),
-        teal,
-      )
     }
     const j4 = createCadDrive(assets, "J4 wrist", false)
     j4.root.rotation.x = Math.PI / 2
+    j4.root.rotateZ(Math.PI / 2)
     wrist.add(j4.root)
+    driveCover(j4.root, 0.06)
     drives.push(j4)
-    const jaw = createCadDrive(assets, "Jaw threaded rod motor", false)
+    const jaw = createCadDrive(assets, "Jaw threaded rod motor", false, "jaw")
     jaw.root.rotation.y = Math.PI / 2
-    jaw.root.position.set(-0.078, -0.055, 0)
+    jaw.root.position.set(-0.111, -0.055, 0)
     tool.mount.add(jaw.root)
     drives.push(jaw)
+    // Replace the old solid jaw-motor box with a removable PCB cap; the real motor case stays visible.
+    driveCover(jaw.root)
     setInspect(inspect)
   }
   function setInspect(value: boolean) {
@@ -561,17 +506,16 @@ export function makeDesktopRobot(
         )
       const anchors = [new Vector3(), e, w]
       ties.forEach((bar, i) => {
-        const a = anchors[i].clone().add(new Vector3(-0.04, -0.035, 0)),
-          b = anchors[i + 1].clone().add(new Vector3(-0.04, -0.035, 0))
-        bar.position.copy(a).lerp(b, 0.5)
+        const a = anchors[i].clone().add(new Vector3(-0.058, -0.035, 0)),
+          b = anchors[i + 1].clone().add(new Vector3(-0.058, -0.035, 0))
+        bar.position.copy(a)
         bar.quaternion.setFromUnitVectors(
           new Vector3(0, 0, 1),
           b.sub(a).normalize(),
         )
       })
-      couplers.forEach((bar, i) =>
-        bar.position.copy(anchors[i + 1]).add(new Vector3(-0.04, -0.0175, 0)),
-      )
+      couplers.forEach((bar, i) => bar.position.copy(anchors[i + 1]))
+      couplers.forEach((m) => (m.position.x = -0.051))
       spin.rotation.y = state.toolYaw - state.yaw - pose.yaw
       tool.stripper.position.y = -(state.stripperStrokeM ?? 0)
       const opening = state.jawOpening ?? 0.064
@@ -582,6 +526,8 @@ export function makeDesktopRobot(
       drives[0]?.update(pose.yaw)
       drives[1]?.update(pose.shoulder)
       drives[2]?.update(pose.elbow)
+      drives[3]?.update(spin.rotation.y)
+      drives[4]?.update(tool.screw.rotation.x)
     },
   }
 }

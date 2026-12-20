@@ -1,0 +1,72 @@
+{
+  "solids": 113,
+  "allSingleValidSolids": true,
+  "poseChecks": [
+    {
+      "mode": "supported-joint",
+      "angle": -130
+    },
+    {
+      "mode": "supported-joint",
+      "angle": -110
+    },
+    {
+      "mode": "supported-joint",
+      "angle": -90
+    },
+    {
+      "mode": "supported-joint",
+      "angle": -45
+    },
+    {
+      "mode": "supported-joint",
+      "angle": 0
+    },
+    {
+      "mode": "supported-joint",
+      "angle": 45
+    },
+    {
+      "mode": "supported-joint",
+      "angle": 90
+    },
+    {
+      "mode": "supported-joint",
+      "angle": 120
+    },
+    {
+      "mode": "base-stage",
+      "angle": -175
+    },
+    {
+      "mode": "base-stage",
+      "angle": -90
+    },
+    {
+      "mode": "base-stage",
+      "angle": 0
+    },
+    {
+      "mode": "base-stage",
+      "angle": 90
+    },
+    {
+      "mode": "base-stage",
+      "angle": 175
+    },
+    {
+      "mode": "jaw-drive",
+      "angle": 0
+    },
+    {
+      "mode": "jaw-drive",
+      "angle": 90
+    },
+    {
+      "mode": "jaw-drive",
+      "angle": 180
+    }
+  ],
+  "unintendedIntersections": [],
+  "scope": "Nominal OCC rigid intersections, 0.05 mm3 threshold, sampled poses. Fastener/thread-pilot engagement excluded. Commercial gearbox represented by an external drawing envelope. No robot load/strength, continuous sweep or printer-fit certification."
+}

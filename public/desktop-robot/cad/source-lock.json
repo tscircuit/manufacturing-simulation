@@ -1,15 +1,6 @@
 {
   "units": "Source meshes in millimetres; rendering scales CAD roots by 0.001",
   "sources": {
-    "cg58.json": {
-      "repository": "https://github.com/tscircuit/cycloidal-gearbox",
-      "commit": "f1f78083a08e7d6edf00f7880cc14585f61f38cb",
-      "generator": "cycloidal.py / GearboxConfig(nema_frame=17)",
-      "cadqueryVersion": "2.7.0",
-      "ratio": 19,
-      "solids": 44,
-      "scope": "Nominal geometry only. Source requires fabrication fits, shaft retention, bearing retention and load qualification."
-    },
     "nema17-motor.glb": {
       "url": "https://github.com/tscircuit/core/blob/c896d046e117c8626ca0334bfcbf381ae7e24bc2/tests/assembly/fixtures/nema17-body40.glb.gz",
       "model": "nema17_bodylength40mm_plainbackface",
@@ -36,6 +27,20 @@
       "packageUrl": "https://tscircuit.com/MustafaMulla29/usb-pd-cm4-carrier#files",
       "cadObjects": 356,
       "legacySocketResolution": "Same module-socket.obj obtained from this pinned release through package_files/download; the embedded legacy api.tscircuit.com URL returned 403."
+    },
+    "mgl17-joint.json": {
+      "productUrl": "https://www.omc-stepperonline.com/mgl-series-planetary-gearbox-gear-ratio-50-1-backlash-45arc-min-for-5mm-shaft-standard-nema-17-stepper-motor-mgl17-g50",
+      "drawingUrl": "https://files.omc-stepperonline.com/MGL17-G50_Full_Datasheet.pdf",
+      "drawingNumber": "A4194 Rev 0 / 2025-02-27",
+      "drawingSha256": "96bc3555ed572a5acf6fda28c855f181bc0e4b276de68250609d1e270e2bf140",
+      "vendorStepImported": false,
+      "reason": "Vendor STEP requires login; no authentication was bypassed. External drawing-based envelope; no invented planetary internals.",
+      "generator": "cad/desktop-robot/build_mgl17_joint.py",
+      "generatorSha256": "cee95c54e21284376627ee703b3b09fb6409eb6d515c545146ed8ea1833453af",
+      "cadqueryVersion": "2.7.0",
+      "ratio": 50,
+      "solids": 113,
+      "scope": "Nominal assembly fit study; commercial gearbox purchased, metal supports machined, PETG covers printed. Not fabrication- or load-qualified."
     }
   },
   "conversion": {
@@ -45,11 +50,13 @@
   },
   "sha256": {
     "nema17-motor.glb": "d4376d544067842232dbd4846e0a6c67592d329c0413638b86969b321badb346",
-    "cg58.json": "633bf25abdb99992b6109b9dc414c16e6afd6ac3fae0d44ec2c81c80d8368e9d",
-    "cg58-source.py": "dde99272ea99590b6296e6c830d193f99aaa7c011434a447c830c2bec994517e",
-    "cg58-validation.json": "1cf8ab716ae871ad5d344b586a1123c4e175d1e0e88f804a0ebae096c62c58ce",
     "nema17-controller.glb": "48581b37659b3962a362b623bb8e4de3a8d115772cf96438e808da649cb61769",
     "usb-pd-cm4-carrier.glb": "872aa68357c5d66b32143f2d1905cd6736520c3a2f62406aef842422f6efdaf7",
-    "CG58-README.md": "555fb564ae6a970004e83fa5437153c0ff902a816039b820510313f4ff11b535"
+    "mgl17-joint.json": "2b0d26811a0ff083bdab0c94b6724b9c26fe873df4d816c3e1c6de54065ec335",
+    "mgl17-supported-joint.step": "519aa3158b206e2811efd41ed7b6064ea7964cfb5e19822ca5f7a4010e63f388",
+    "mgl17-base-stage.step": "2ff33f26ca6ba4f8b7f996e80cc1a0117df8e46e8d51adffde1e23ad3b58f267",
+    "mgl17-jaw-drive.step": "107457804f6f4e17f5f2b935ef7c8de4a6593eb557c1bc09e9115bd4bc54ecd1",
+    "mgl17-joint-bom.json": "ab66fef1f3894ffaa4c98b85fb1fd576c66854507c07772f90a94a1bd57ef2b8",
+    "mgl17-fit-checks.json": "040e9f633b400870ede790d1b853df7ed8610ae27b05a419b4b73e7ad962e3ee"
   }
 }

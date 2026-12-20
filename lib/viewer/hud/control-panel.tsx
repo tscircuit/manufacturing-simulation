@@ -80,15 +80,15 @@ export function ControlPanel(props: {
                 mailers on the shipping bench. Stock is staged before the run.
               </p>
               <p className="muted help">
-                Actual{" "}
+                Three inline{" "}
                 <a
-                  href="https://github.com/tscircuit/cycloidal-gearbox"
+                  href="https://www.omc-stepperonline.com/mgl-series-planetary-gearbox-gear-ratio-50-1-backlash-45arc-min-for-5mm-shaft-standard-nema-17-stepper-motor-mgl17-g50"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  CG58 19:1 gearboxes
-                </a>
-                ,{" "}
+                  MGL17-G50 50:1 gearboxes
+                </a>{" "}
+                use drawing-based mounts alongside the actual{" "}
                 <a
                   href="https://tscircuit.com/imrishabh18/rp2040-motor-controller#files"
                   target="_blank"

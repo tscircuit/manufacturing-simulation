@@ -34,7 +34,7 @@ const assets: DesktopCadAssets = {
   motor,
   controller,
   motherboard,
-  gearbox: await Bun.file(new URL("cg58.json", path)).json(),
+  gearbox: await Bun.file(new URL("mgl17-joint.json", path)).json(),
 }
 for (const first of [0, 4, 7])
   test(`desktop packs and stacks the staged queue starting ${SHIFT_ORDERS[first].orderNumber}`, () => {
@@ -119,10 +119,10 @@ for (const first of [0, 4, 7])
       }
     }
   }, 30000)
-test("real CAD drives retain the published NEMA17, PCB, motherboard and 44-part CG58 geometry", () => {
+test("real electronics and drawing-based MGL17 interfaces use distinct supported-joint and base parts", () => {
   const model = makeDesktopRobot(new Group(), assets)
   expect(model.drives).toHaveLength(5)
-  expect(model.drives.filter((d) => d.parts.length === 44)).toHaveLength(3)
+  expect(model.drives.filter((d) => d.mode !== "direct")).toHaveLength(3)
   for (const d of model.drives) {
     expect(d.motor.scale.x).toBe(0.001)
     expect(d.pcb.position.z).toBe(-0.045)
@@ -136,9 +136,10 @@ test("real CAD drives retain the published NEMA17, PCB, motherboard and 44-part 
     model.root.getObjectByName("Enclosed USB-PD CM4 motherboard bay")!.visible,
   ).toBe(false)
   expect(
-    model.drives[1].parts.find((p) => p.data.name === "Ring housing")!.mesh
-      .visible,
-  ).toBe(false)
+    model.drives[1].parts.find(
+      (p) => p.data.name === "MGL17 sealed planetary case",
+    )!.mesh.visible,
+  ).toBe(true)
   expect(model.drives[1].pcb.visible).toBe(true)
   model.setInspect(false)
   expect(
@@ -152,19 +153,32 @@ test("real CAD drives retain the published NEMA17, PCB, motherboard and 44-part 
     model.root.getObjectByName("Fixed overview camera aimed at workcell"),
   ).toBeDefined()
 })
-test("CG58 motion uses its real 19:1 core and opposed eccentric orbit", () => {
+test("50:1 planetary motion rotates the keyed shaft and hub while the mounting yoke stays fixed", () => {
   const d = createCadDrive(assets, "test", true)
   d.update(0.4)
+  expect(d.motorInputAngle).toBeCloseTo(20, 10)
+  for (const name of [
+    "MGL17 keyed Ø8 output shaft",
+    "Machined Ø8 keyed split-clamp hub",
+    "Rotating link cheek — gear side",
+  ])
+    expect(
+      d.parts.find((p) => p.data.name === name)!.mesh.rotation.z,
+    ).toBeCloseTo(0.4, 10)
   expect(
-    d.parts.find((p) => p.data.motion === "input")!.mesh.rotation.z,
-  ).toBeCloseTo(-7.6, 10)
+    d.parts.find((p) => p.data.name === "Fixed front gearbox mounting cheek")!
+      .mesh.rotation.z,
+  ).toBe(0)
   expect(
-    d.parts.find((p) => p.data.motion === "output")!.mesh.rotation.z,
-  ).toBeCloseTo(0.4, 10)
-  const orbit = d.parts.filter((p) => p.data.motion === "orbit")
-  expect(orbit).toHaveLength(2)
-  expect(orbit[0].mesh.position.x + orbit[1].mesh.position.x).toBeCloseTo(0, 9)
-  expect(orbit[0].mesh.position.y + orbit[1].mesh.position.y).toBeCloseTo(0, 9)
+    d.parts.some((p) => p.data.name === "150 mm 2020 aluminium link"),
+  ).toBe(true)
+  const base = createCadDrive(assets, "base", true, "base")
+  expect(base.parts.some((p) => p.data.name === "Yaw rotor platform")).toBe(
+    true,
+  )
+  expect(
+    base.parts.some((p) => p.data.name === "150 mm 2020 aluminium link"),
+  ).toBe(false)
   expect(assets.gearbox.interface.motor_shaft_diameter).toBe(5)
 })
 test("stop/resume, invalid selections and workspace limits are respected", () => {
@@ -213,4 +227,30 @@ test("static CAD batching preserves source bounds and triangle counts", () => {
     }
     expect(count(batch)).toBe(count(source))
   }
+})
+
+test("planned 50:1 motion respects joint stops and the conservative motor speed target", () => {
+  const c = new DesktopPackingSimulation(
+    new ManufacturingSimulation({ productLine: "integrated" }),
+  )
+  let last = solveDesktopArm(c.toLocal(c.tool)),
+    peak = 0,
+    lastOpening = c.jawOpening
+  for (let i = 0; i < 25000 && !c.complete && !c.fault; i++) {
+    c.step(0.05)
+    const q = solveDesktopArm(c.toLocal(c.tool))
+    for (const axis of ["yaw", "shoulder", "elbow"] as const)
+      peak = Math.max(peak, Math.abs(q[axis] - last[axis]) / 0.05)
+    expect(q.shoulder).toBeLessThanOrEqual((120 * Math.PI) / 180 + 1e-6)
+    expect(q.elbow).toBeGreaterThanOrEqual((-130 * Math.PI) / 180 - 1e-6)
+    expect(Math.abs(c.jawOpening - lastOpening) / 0.05).toBeLessThanOrEqual(
+      0.0201,
+    )
+    last = q
+    lastOpening = c.jawOpening
+  }
+  expect(c.fault).toBeNull()
+  expect(c.complete).toBe(true)
+  expect(peak).toBeLessThan(0.535)
+  expect((peak * 50 * 60) / (2 * Math.PI)).toBeLessThan(260)
 })
